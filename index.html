@@ -18,7 +18,7 @@
    IDEA: 暗い映写室。動画が主役で、操作は親指の下に控える
    PICTURE: 黒地に浮かぶ動画と、コマを並べたフィルムの帯
    COLOUR and TYPE: 黒地に白、残す区間は青い光、切れ目は朱。端末の標準書体
-   LAYOUT: 一覧はコマの帯と題名を詰めて積み、PDFは同じ高さの2ページのタイルで格子に並べ、フォルダはPDFの帯に名前を重ねる。再生は上に題名、中央に動画、下に操作。編集ボタンで編集の道具が現れる */
+   LAYOUT: 一覧はコマの帯と題名を詰めて積み、PDFは同じ高さの2ページのタイルで格子に並べ、フォルダは中身の帯（横スクロール）に名前を重ねる。再生は上に題名、中央に動画、下に操作。編集ボタンで編集の道具が現れる */
 :root{color-scheme:dark;--bg:#000;--ink:#f1f3f6;--mute:#8b93a0;--line:#23272e;--card:#111318;--card2:#1c2027;--keep:#4ea3ff;--keep-ink:#00162b;--cut:#ff5f69}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -55,6 +55,7 @@ svg{display:block}
 <header class="bar" id="barLib" hidden>
   <button class="ib" id="upBtn" aria-label="ひとつ上のフォルダへ" title="ひとつ上のフォルダへ"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5.5 8.5 12l6.5 6.5"/></svg></button>
   <nav class="path" id="libPath" aria-label="今いるフォルダ"></nav>
+  <button class="ib" id="orgBtn" aria-label="選んで移動・削除" title="選んで移動・削除" hidden><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="m8.3 12.3 2.5 2.5 4.9-5.3"/></svg></button>
   <label class="ib" for="dirIn" role="button" tabindex="0" aria-label="別のフォルダを開く" title="別のフォルダを開く"><svg class="ic" viewBox="0 0 24 24"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.2h8.5A1.5 1.5 0 0 1 21 9.7v7.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg></label>
   <label class="ib" for="fileIn" role="button" tabindex="0" aria-label="ファイルを選ぶ" title="ファイルを選ぶ"><svg class="ic" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M7.5 5v14M16.5 5v14M3.5 9.5h4M3.5 14.5h4M16.5 9.5h4M16.5 14.5h4"/></svg></label>
 </header>
@@ -84,9 +85,12 @@ svg{display:block}
 .ditem .chev{width:18px;height:18px;color:#59606b}
 .ditem.withstrip{padding:0 6px 0 0;gap:6px;overflow:hidden}
 .fwrap{position:relative;flex:1;height:96px;overflow:hidden}
-.fstrip{display:flex;gap:3px;height:100%;overflow:hidden}
+.ditem{cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.fstrip{display:flex;gap:3px;height:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.fstrip::-webkit-scrollbar{display:none}
 .fstrip.more{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent)}
-.fstrip img{flex:none;display:block;height:100%;border-radius:3px;object-fit:contain}
+.fstrip .th{flex:none;height:100%;border-radius:3px;background:#1b1f26 center/cover no-repeat}
+.fstrip .th.rest{display:grid;place-items:center;width:88px;padding:0 0 30px;color:var(--mute);font-size:12px;background:#14171c}
 .fcap{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:6px;padding:20px 8px 6px 9px;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.8) 60%);color:#fff;pointer-events:none}
 .fcap .ic{flex:none;width:18px;height:18px;color:var(--keep)}
 .fcap .nm{font-weight:600;text-shadow:0 1px 2px rgba(0,0,0,.6)}
@@ -105,14 +109,84 @@ svg{display:block}
 .vitem.last .film{box-shadow:0 0 0 2px var(--keep)}
 .cap{display:flex;align-items:center;gap:8px;padding:3px 2px 0;font-size:14px;line-height:1.3}
 .cap .nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cap .du{color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
+.cap .meta{flex:none;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.meta .du:empty{display:none}
+.meta .du:not(:empty)+.sz::before{content:'・'}
+.items>.sum{grid-column:1/-1;padding:8px 4px 0;text-align:center;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
 .cap .mk{display:inline-flex;align-items:center;gap:2px;color:var(--keep);font-size:12px;font-weight:700}
 .cap .mk .ic{width:15px;height:15px}
 body.m-pdf{overflow:hidden}
-#lib{touch-action:pan-y;min-height:calc(100vh - 56px);min-height:calc(100dvh - 56px)}
+#lib{min-height:calc(100vh - 56px);min-height:calc(100dvh - 56px)}
+#edge{position:fixed;left:0;top:56px;bottom:0;z-index:25;width:20px;touch-action:pan-y}
+/* 整理（選んで移動・削除） */
+#orgBtn.on{color:var(--keep)}
+.ck{display:none;position:absolute;left:6px;top:6px;z-index:3;width:24px;height:24px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.35);box-shadow:0 0 0 1px rgba(0,0,0,.3);pointer-events:none}
+body.organizing .ck{display:block}
+.picked .ck{border-color:var(--keep);background:var(--keep) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5.5 10.3l3 3 6-6.6' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/78% no-repeat}
+.vitem{position:relative}
+.vitem.picked .film,.pitem.picked .pth{box-shadow:0 0 0 2px var(--keep)}
+.mvtag{flex:none;padding:0 6px;border-radius:6px;background:rgba(78,163,255,.2);color:var(--keep);font-size:11px;line-height:1.6;white-space:nowrap}
+.pth .mvtag{position:absolute;right:4px;top:4px;z-index:2;background:rgba(0,0,0,.72)}
+.orgbar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;align-items:center;gap:6px;max-width:760px;margin:0 auto;padding:8px max(10px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:rgba(17,19,24,.95);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--line)}
+.tbtn{display:inline-flex;align-items:center;gap:4px;flex:none;height:40px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:var(--keep);font-weight:600;cursor:pointer;touch-action:manipulation}
+.tbtn:disabled{opacity:.3;cursor:default}
+.tbtn .ic{width:21px;height:21px}
+.tbtn.del{color:var(--cut)}
+.orgn{flex:1;text-align:center;color:var(--mute);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pendt{flex:1;display:flex;align-items:center;gap:4px;min-height:40px;padding:0 4px;border:0;background:none;color:var(--ink);text-align:left;font-size:14px;cursor:pointer}
+.pendt span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pendt .ic{width:18px;height:18px;color:var(--mute)}
+.btn.sm{min-height:38px;padding:0 14px;font-size:15px;border-radius:10px}
+body.hasbar .items{padding-bottom:96px}
+.sheet{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55)}
+.panel{display:flex;flex-direction:column;width:100%;max-width:760px;max-height:82vh;max-height:82dvh;border-radius:16px 16px 0 0;background:#14171c;padding-bottom:env(safe-area-inset-bottom)}
+.panel header{display:flex;align-items:center;padding:6px 6px 2px 16px}
+.panel h2{flex:1;margin:0;font-size:17px}
+.sbody{flex:1;min-height:0;overflow-y:auto;padding:2px 10px 10px;overscroll-behavior:contain}
+.panel footer{display:flex;flex-wrap:wrap;gap:8px;padding:8px 12px 12px;border-top:1px solid var(--line)}
+.panel footer:empty{display:none}
+.panel footer .btn{flex:1}
+.newf{display:flex;gap:8px;margin:4px 0 8px}
+.newf input{flex:1;min-width:0;height:42px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#000;color:var(--ink);font:inherit}
+.frow{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 10px;border:0;border-radius:10px;background:none;color:var(--ink);text-align:left;cursor:pointer}
+.frow:not(:disabled):active{background:var(--card2)}
+.frow:disabled{color:var(--mute);cursor:default}
+.frow .ic{flex:none;width:20px;height:20px;color:var(--keep)}
+.frow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.oprow{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 0 0 6px;border-bottom:1px solid var(--line);font-size:14px}
+.opk{flex:none;padding:0 6px;border-radius:6px;font-size:12px;line-height:1.7;font-weight:700}
+.oprow.del .opk{background:rgba(255,95,105,.16);color:var(--cut)}
+.oprow.mv .opk{background:rgba(78,163,255,.18);color:var(--keep)}
+.opt{flex:1;min-width:0;overflow-wrap:anywhere}
+.oprow .ib{width:40px;height:40px;color:var(--mute)}
+.ohelp{margin:12px 4px 0;color:var(--mute);font-size:13px;line-height:1.55}
+.ohelp b{color:var(--ink);font-weight:600}
+.ltoast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));z-index:50;transform:translate(-50%,10px);width:max-content;max-width:calc(100% - 24px);padding:9px 14px;border-radius:12px;background:rgba(40,44,52,.97);color:#fff;font-size:14px;line-height:1.45;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+.ltoast.on{opacity:1;transform:translate(-50%,0)}
 .items.moving{will-change:transform}
 </style>
 <section id="lib" hidden><ul class="items" id="libItems"></ul></section>
+<div id="edge" hidden></div>
+<div class="orgbar" id="orgBar" hidden>
+  <button class="tbtn" id="orgDone">完了</button>
+  <span class="orgn" id="orgN"></span>
+  <button class="tbtn" id="orgAll">すべて</button>
+  <button class="tbtn icb" id="orgMv"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.2h8.5A1.5 1.5 0 0 1 21 9.7v7.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M10 13.5h6M13.5 11l2.5 2.5-2.5 2.5"/></svg>移動</button>
+  <button class="tbtn icb del" id="orgDel"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.6h5V7M6.8 7l.9 12.4h8.6l.9-12.4"/></svg>削除</button>
+</div>
+<div class="orgbar" id="pendBar" hidden>
+  <button class="pendt" id="pendOpen"><span id="pendT"></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg></button>
+  <button class="btn primary sm" id="pendRun">実行</button>
+  <label class="btn sm" id="pendReopen" for="dirIn" role="button" tabindex="0">開き直す</label>
+</div>
+<div class="sheet" id="sheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="sheetT">
+    <header><h2 id="sheetT"></h2><button class="ib" id="sheetX" aria-label="閉じる"><svg class="ic" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></header>
+    <div class="sbody" id="sheetB"></div>
+    <footer id="sheetF"></footer>
+  </div>
+</div>
+<div class="ltoast" id="ltoast" role="status"></div>
 
 <style>
 body.m-play{overflow:hidden;overscroll-behavior:none}
@@ -247,6 +321,9 @@ let file = null, url = null, dur = 0, segs = [], kf = null, movie = null, movieP
 let rate = 1, step = 10, busy = false, outBlob = null, outURL = null, outName = 'cut.mp4';
 let ff = null, engineReady = false, thumbToken = 0, flashTimer = 0;
 let lib = null, cwd = null, mode = 'start', playNode = null, playIdx = -1, lastKey = '', editing = false;
+/* 整理：移動予定のファイルの仮の場所、削除予定、選んでいるもの */
+const vpath = new Map(), gone = new Set(), sel = new Set();
+let allFiles = [], libFromDir = false, rootName = '', organizing = false, selNode = null, sentOps = '';
 const marksBy = new Map();
 
 try { const s = Number(localStorage.getItem('vc-step')); if ([1, 3, 5, 10, 15, 30, 60].includes(s)) step = s; } catch (e) {}
@@ -263,7 +340,7 @@ const clock = (t, round) => {
   const h = Math.floor(x / 3600), m = Math.floor((x % 3600) / 60), sec = x % 60;
   return (h ? h + ':' + String(m).padStart(2, '0') : String(m)) + ':' + String(sec).padStart(2, '0');
 };
-const fmtSize = (b) => b >= 1e9 ? (b / 1e9).toFixed(2) + ' GB' : b >= 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' KB';
+const fmtSize = (b) => b >= 1e9 ? (b / 1e9).toFixed(b >= 1e10 ? 1 : 2) + ' GB' : b >= 1e6 ? (b / 1e6).toFixed(b >= 1e8 ? 0 : 1) + ' MB' : b > 0 ? Math.max(1, Math.round(b / 1e3)) + ' KB' : '0 KB';
 const once = (el, ev, ms) => new Promise((res) => {
   let t = 0;
   const f = () => { clearTimeout(t); el.removeEventListener(ev, f); res(true); };
@@ -521,11 +598,13 @@ function setMode(m) {
   $('barPlay').hidden = $('player').hidden = m !== 'play';
   if (m !== 'start') $('notice').hidden = true;
   if (m === 'lib') runThumbQ();
+  updateOrgUI();
 }
 
 /* ---------- 動画を開く・閉じる ---------- */
-const relOf = (f) => f.webkitRelativePath || f.name;
-const keyOf = (f) => relOf(f) + '|' + f.size + '|' + f.lastModified;
+const origOf = (f) => f.webkitRelativePath || f.name;
+const relOf = (f) => vpath.get(f) || origOf(f);   // 移動予定のファイルは、移動先にあるものとして並べる
+const keyOf = (f) => origOf(f) + '|' + f.size + '|' + f.lastModified;
 const titleOf = (f) => f.name.replace(/\.[^.]+$/, '') || f.name;
 const saveMarks = () => {
   if (!file) return;
@@ -607,10 +686,10 @@ const coll = new Intl.Collator('ja', { numeric: true, sensitivity: 'base' });
 const hiddenPath = (f) => relOf(f).split('/').some((part) => part.startsWith('.'));
 const isVideo = (f) => ((f.type || '').startsWith('video/') || VIDEO_EXT.test(f.name)) && !hiddenPath(f);
 const isPdf = (f) => (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) && !hiddenPath(f);
-function buildLib(files, fromDir) {
+function buildLib(files, fromDir, keepEmpty) {
   const media = files.filter((f) => isVideo(f) || isPdf(f));
-  if (!media.length) return null;
-  const mk = (name, parent) => ({ name, parent, dirs: [], vids: [], pdfs: [], items: [], n: 0, np: 0, strip: null });
+  if (!media.length && !keepEmpty) return null;
+  const mk = (name, parent) => ({ name, parent, dirs: [], vids: [], pdfs: [], items: [], n: 0, np: 0, bytes: 0, strip: null });
   let root = mk('', null);
   for (const f of media) {
     const parts = relOf(f).split('/');
@@ -622,8 +701,18 @@ function buildLib(files, fromDir) {
     }
     (isPdf(f) ? node.pdfs : node.vids).push(f);
   }
+  /* フォルダの大きさ：動画とPDFだけでなく、中にある全部のファイルの合計 */
+  for (const f of files) {
+    let node = root;
+    node.bytes += f.size;
+    for (const part of relOf(f).split('/').slice(0, -1)) {
+      node = node.dirs.find((d) => d.name === part);
+      if (!node) break;
+      node.bytes += f.size;
+    }
+  }
   if (!root.vids.length && !root.pdfs.length && root.dirs.length === 1) { root = root.dirs[0]; root.parent = null; }
-  if (!root.name) root.name = '選んだファイル';
+  if (!root.name) root.name = rootName || '選んだファイル';
   const fin = (d) => {
     const byName = (x, y) => coll.compare(x.name, y.name);
     d.dirs.sort(byName);
@@ -637,20 +726,20 @@ function buildLib(files, fromDir) {
   fin(root);
   return { root, count: media.length, list: fromDir || media.length > 1 };
 }
-/* フォルダの帯に並べるPDF：そのフォルダのPDF（名前順）のあと、サブフォルダのPDFを1つずつ順番に */
-const STRIP_MAX = 12;
+/* フォルダの帯に並べるもの：そのフォルダの動画とPDF（一覧と同じ順）、続けてサブフォルダの中身を順に。横にスクロールして全部見られる */
+const STRIP_CAP = 500;
 function stripOf(d) {
   if (!d.strip) {
-    const out = d.pdfs.slice(0, STRIP_MAX);
-    const kids = d.dirs.map(stripOf).filter((l) => l.length);
-    for (let i = 0; out.length < STRIP_MAX && kids.some((l) => l.length > i); i++) {
-      for (const l of kids) if (l.length > i && out.length < STRIP_MAX) out.push(l[i]);
+    const out = d.vids.concat(d.pdfs).slice(0, STRIP_CAP);
+    for (const c of d.dirs) {
+      if (out.length >= STRIP_CAP) break;
+      for (const f of stripOf(c)) { if (out.length >= STRIP_CAP) break; out.push(f); }
     }
     d.strip = out;
   }
   return d.strip;
 }
-const countText = (d) => [d.n ? d.n + '本' : '', d.np ? 'PDF ' + d.np : ''].filter(Boolean).join('・');
+const countText = (d) => [d.n ? d.n + '本' : '', d.np ? 'PDF ' + d.np : '', fmtSize(d.bytes)].filter(Boolean).join('・');
 
 const SVG_FOLDER = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.2h8.5A1.5 1.5 0 0 1 21 9.7v7.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>';
 const SVG_CHEV = '<svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg>';
@@ -658,13 +747,14 @@ const SVG_CUT = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle 
 const SVG_LOCK = '<svg class="ic lk" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>';
 const SVG_DOC = '<svg class="ic doc" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l4.5 4.5v11A1.5 1.5 0 0 1 17 20.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5z"/><path d="M14 3.5V8h4.5"/></svg>';
 
-function showLib(node) {
+function showLib(node, keepY) {
   cwd = node || lib.root;
   setMode('lib');
-  renderLib();
+  renderLib(keepY);
 }
-function renderLib() {
+function renderLib(keepY) {
   const node = cwd;
+  if (node !== selNode) { sel.clear(); selNode = node; }   // 選ぶのは、いま見ているフォルダの中だけ
   const chain = [];
   for (let d = node; d; d = d.parent) chain.unshift(d);
   const path = $('libPath');
@@ -690,21 +780,23 @@ function renderLib() {
   ul.textContent = '';
   tq = [];
   let lastEl = null, upEl = null;
-  const strips = [];
   const add = (b, cls) => { const li = document.createElement('li'); li.className = cls; li.appendChild(b); ul.appendChild(li); };
   for (const d of node.dirs) {
     const n = stripOf(d).length;
-    const b = document.createElement('button');
-    b.type = 'button';
+    const b = document.createElement('div');
+    b.setAttribute('role', 'button');
+    b.tabIndex = 0;
     b.className = 'ditem' + (n ? ' withstrip' : '');
     b.innerHTML = n
       ? '<span class="fwrap"><span class="fstrip" aria-hidden="true"></span><span class="fcap">' + SVG_FOLDER + '<span class="nm"></span><span class="ct"></span></span></span>' + SVG_CHEV
       : SVG_FOLDER + '<span class="nm"></span><span class="ct"></span>' + SVG_CHEV;
     b.querySelector('.nm').textContent = d.name;
     b.querySelector('.ct').textContent = countText(d);
+    b.setAttribute('aria-label', d.name + '（' + countText(d) + '）');
     b.addEventListener('click', () => showLib(d));
+    b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showLib(d); } });
     add(b, 'row');
-    if (n) { b._d = d; b._kind = 'fold'; strips.push(b); }
+    if (n) { b._d = d; rowIO.observe(b); }
     if (d === upFrom) upEl = b;
   }
   for (const it of node.items) {
@@ -714,32 +806,41 @@ function renderLib() {
     b._f = f;
     if (it.pdf) {
       b.className = 'pitem';
-      b.innerHTML = '<span class="pth">' + SVG_DOC + '<span class="pg" hidden></span></span><span class="pcap"></span>';
+      b.innerHTML = '<span class="pth">' + SVG_DOC + '<span class="ck"></span>' + (vpath.has(f) ? '<span class="mvtag">移動予定</span>' : '') + '<span class="pg" hidden></span></span><span class="pcap"></span>';
       b.querySelector('.pcap').textContent = titleOf(f);
-      b.setAttribute('aria-label', titleOf(f) + '（PDF）');
       b._kind = 'tile';
+      setPg(b, null);
       add(b, 'tile');
       const res = thumbCache.get('tile|' + k);
       if (res) paintTile(b, res); else tio.observe(b);
     } else {
       const res = thumbCache.get(k), m = marksBy.get(k);
       b.className = 'vitem';
-      b.innerHTML = '<canvas class="film"></canvas><span class="cap"><span class="nm"></span>' + (m && m.length ? '<span class="mk">' + SVG_CUT + m.length + '</span>' : '') + '<span class="du"></span></span>';
+      b.innerHTML = '<span class="ck"></span><canvas class="film"></canvas><span class="cap"><span class="nm"></span>' + (m && m.length ? '<span class="mk">' + SVG_CUT + m.length + '</span>' : '') + (vpath.has(f) ? '<span class="mvtag">移動予定</span>' : '') + '<span class="meta"><span class="du"></span><span class="sz"></span></span></span>';
       b.querySelector('.nm').textContent = titleOf(f);
-      b.setAttribute('aria-label', titleOf(f) + (m && m.length ? '（区間 ' + m.length + '）' : ''));
+      b.querySelector('.sz').textContent = fmtSize(f.size);
+      b.setAttribute('aria-label', titleOf(f) + '（' + fmtSize(f.size) + (m && m.length ? '・区間 ' + m.length : '') + '）');
       b._kind = 'video';
       add(b, 'row');
       if (res) paintFilm(b, res); else tio.observe(b);
     }
     if (k === lastKey) { b.classList.add('last'); lastEl = b; }
-    b.addEventListener('click', () => { if (it.pdf) openPdf(f); else playAt(node, node.vids.indexOf(f)); });
+    if (sel.has(f)) b.classList.add('picked');
+    b.addEventListener('click', () => {
+      if (organizing) { toggleSel(b); return; }
+      if (it.pdf) openPdf(f); else playAt(node, node.vids.indexOf(f));
+    });
   }
-  if (strips.length) {   // 帯の幅は、行の右端の「›」の手前まで。行はどれも同じ幅なので、測るのは1回だけ
-    const max = stripMaxOf(strips[0]);
-    for (const b of strips) if (stripStep(b, max)) tio.observe(b);
+  if (node.dirs.length || node.items.length) {
+    const li = document.createElement('li');
+    li.className = 'sum';
+    li.textContent = '合計 ' + countText(node);
+    ul.appendChild(li);
   }
   upFrom = null;
-  if (lastEl) lastEl.scrollIntoView({ block: 'center' });
+  updateOrgUI();
+  if (keepY != null) window.scrollTo(0, keepY);
+  else if (lastEl) lastEl.scrollIntoView({ block: 'center' });
   else if (upEl) upEl.scrollIntoView({ block: 'center' });   // 上に戻ったときは、いま出てきたフォルダの所
   else window.scrollTo(0, 0);
 }
@@ -749,6 +850,239 @@ function goUp() {
   upFrom = cwd;
   showLib(cwd.parent);
   return true;
+}
+
+/* ---------- 整理：選んで移動・削除 ----------
+   ブラウザからは元のファイルを動かせないので、ここでは「移動予定・削除予定」として一覧に反映しておき、
+   「実行」で内容をまとめて Scriptable のスクリプト「動画カッター整理」に渡す。スクリプトが本当に動かす。
+   予定はこの端末に保存し、フォルダを開き直したときに、もう済んだもの（元の場所にファイルが無いもの）は消し、まだのものは残す */
+const ORG_SCRIPT = '動画カッター整理';
+const liveFiles = () => (gone.size ? allFiles.filter((f) => !gone.has(f)) : allFiles);
+const inRoot = (p) => p.split('/').slice(1).join('/');   // 開いたフォルダ自身の名前を除いた場所
+const dirOf = (p) => p.split('/').slice(0, -1).join('/');
+const baseOf = (p) => p.split('/').pop();
+const pathOf = (d) => { const a = []; for (let x = d; x && x.parent; x = x.parent) a.unshift(x.name); return a; };
+function opsList() {
+  const out = [];
+  for (const f of allFiles) {
+    if (gone.has(f)) out.push({ op: 'del', path: inRoot(origOf(f)), f });
+    else if (vpath.has(f)) {
+      const to = inRoot(vpath.get(f));
+      out.push({ op: 'mv', path: inRoot(origOf(f)), to: dirOf(to), name: baseOf(to), f });
+    }
+  }
+  return out;
+}
+const plainOps = () => opsList().map(({ f, ...o }) => o);
+const opsKey = () => 'vc-ops|' + rootName;
+function saveOps() {
+  if (!rootName) return;
+  const ops = plainOps();
+  try { if (ops.length) localStorage.setItem(opsKey(), JSON.stringify(ops)); else localStorage.removeItem(opsKey()); } catch (e) {}
+}
+function restoreOps() {
+  let ops = [];
+  try { ops = JSON.parse(localStorage.getItem(opsKey()) || '[]'); } catch (e) {}
+  if (!Array.isArray(ops) || !ops.length) return;
+  const at = new Map(allFiles.map((f) => [inRoot(origOf(f)), f]));
+  for (const o of ops) {
+    const f = o && at.get(o.path);
+    if (!f) continue;   // 元の場所にもう無い：実行済み（か、ほかで動かした）
+    if (o.op === 'del') gone.add(f);
+    else if (o.op === 'mv' && o.name) vpath.set(f, rootName + '/' + (o.to ? o.to + '/' : '') + o.name);
+  }
+  saveOps();
+}
+function relib(keepY) {   // 予定を変えたあと、同じフォルダを開いたまま一覧を作り直す
+  const at = cwd ? pathOf(cwd) : [];
+  lib = buildLib(liveFiles(), libFromDir, true);
+  let d = lib.root;
+  for (const name of at) { const c = d.dirs.find((x) => x.name === name); if (!c) break; d = c; }
+  showLib(d, keepY);
+}
+let ltT = 0;
+function ltoast(t, ms) {
+  const el = $('ltoast');
+  el.textContent = t;
+  el.classList.add('on');
+  clearTimeout(ltT);
+  ltT = setTimeout(() => el.classList.remove('on'), ms || 3200);
+}
+function updateOrgUI() {
+  const inLib = mode === 'lib';
+  $('edge').hidden = !inLib;
+  $('orgBtn').hidden = !(inLib && libFromDir);
+  $('orgBtn').classList.toggle('on', organizing);
+  $('orgBtn').setAttribute('aria-pressed', String(organizing));
+  body.classList.toggle('organizing', organizing && inLib);
+  $('orgBar').hidden = !(organizing && inLib);
+  $('orgN').textContent = sel.size ? sel.size + '件を選択' : 'ファイルを選ぶ';
+  $('orgMv').disabled = $('orgDel').disabled = !sel.size;
+  const ops = inLib && !organizing ? plainOps() : [];
+  $('pendBar').hidden = !ops.length;
+  if (ops.length) {
+    const nd = ops.filter((o) => o.op === 'del').length, nm = ops.length - nd;
+    const sent = sentOps === JSON.stringify(ops);
+    $('pendT').textContent = sent ? 'Scriptableで実行したら、フォルダを開き直してください'
+      : '整理 ' + ops.length + '件（' + [nd ? '削除 ' + nd : '', nm ? '移動 ' + nm : ''].filter(Boolean).join('・') + '）';
+    $('pendRun').hidden = sent;
+    $('pendReopen').hidden = !sent;
+  }
+  body.classList.toggle('hasbar', inLib && (organizing || ops.length > 0));
+}
+function setOrganizing(on) {
+  organizing = on;
+  sel.clear();
+  for (const b of document.querySelectorAll('#libItems .picked')) b.classList.remove('picked');
+  updateOrgUI();
+}
+function toggleSel(b) {
+  const f = b._f;
+  if (sel.has(f)) sel.delete(f); else sel.add(f);
+  b.classList.toggle('picked', sel.has(f));
+  updateOrgUI();
+}
+$('orgBtn').addEventListener('click', () => setOrganizing(!organizing));
+$('orgDone').addEventListener('click', () => setOrganizing(false));
+$('orgAll').addEventListener('click', () => {
+  const bs = [...document.querySelectorAll('#libItems .vitem, #libItems .pitem')];
+  const all = bs.length && bs.every((b) => sel.has(b._f));
+  for (const b of bs) { if (all) sel.delete(b._f); else sel.add(b._f); b.classList.toggle('picked', !all); }
+  updateOrgUI();
+});
+$('orgDel').addEventListener('click', () => {
+  const n = sel.size;
+  if (!n) return;
+  for (const f of sel) { gone.add(f); vpath.delete(f); }
+  setOrganizing(false);
+  saveOps();
+  relib(window.scrollY);
+  ltoast(n + '件を削除予定にしました。「実行」でまとめて削除します');
+});
+$('orgMv').addEventListener('click', () => { if (sel.size) openMoveSheet(); });
+
+/* 下から出るシート：移動先のフォルダ選び、整理の内容 */
+function sheetOpen(title) {
+  $('ltoast').classList.remove('on');
+  $('sheetT').textContent = title;
+  $('sheetB').textContent = '';
+  $('sheetF').textContent = '';
+  $('sheet').hidden = false;
+  return $('sheetB');
+}
+const sheetClose = () => { $('sheet').hidden = true; };
+$('sheetX').addEventListener('click', sheetClose);
+$('sheet').addEventListener('click', (e) => { if (e.target === $('sheet')) sheetClose(); });
+const sheetBtn = (label, cls, fn) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'btn sm' + (cls ? ' ' + cls : '');
+  b.textContent = label;
+  b.addEventListener('click', fn);
+  $('sheetF').appendChild(b);
+  return b;
+};
+const okName = (v) => !!v && v !== '.' && v !== '..' && !v.startsWith('.') && !/[\/\\:]/.test(v);
+function openMoveSheet() {
+  const box = sheetOpen(sel.size + '件の移動先');
+  const nf = document.createElement('div');
+  nf.className = 'newf';
+  nf.innerHTML = '<input id="nfName" type="text" maxlength="80" autocomplete="off" enterkeyhint="go" placeholder="新しいフォルダ（いまのフォルダの中）"><button class="btn sm" type="button" id="nfGo">作って移動</button>';
+  box.appendChild(nf);
+  const go = () => {
+    const v = $('nfName').value.trim();
+    if (!okName(v)) { ltoast('その名前は使えません'); return; }
+    moveSel(pathOf(cwd).concat(v));
+  };
+  $('nfGo').addEventListener('click', go);
+  $('nfName').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  const walk = (d, depth) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'frow';
+    b.style.paddingLeft = (10 + depth * 18) + 'px';
+    b.innerHTML = SVG_FOLDER + '<span></span>';
+    b.querySelector('span').textContent = d.name + (d === cwd ? '（いまのフォルダ）' : '');
+    b.disabled = d === cwd;
+    b.addEventListener('click', () => moveSel(pathOf(d)));
+    box.appendChild(b);
+    for (const c of d.dirs) walk(c, depth + 1);
+  };
+  walk(lib.root, 0);
+}
+function freeName(name, taken) {   // 同じ名前があれば「名前 2.拡張子」のように
+  if (!taken.has(name)) return name;
+  const m = name.match(/^(.*?)(\.[^.]*)?$/), stem = m[1], ext = m[2] || '';
+  for (let i = 2; ; i++) { const c = stem + ' ' + i + ext; if (!taken.has(c)) return c; }
+}
+function moveSel(parts) {
+  const dir = parts.join('/'), n = sel.size;
+  const taken = new Set();
+  for (const f of allFiles) if (!gone.has(f) && !sel.has(f)) { const p = inRoot(relOf(f)); if (dirOf(p) === dir) taken.add(baseOf(p)); }
+  for (const f of sel) {
+    if (dirOf(inRoot(origOf(f))) === dir && !taken.has(f.name)) { vpath.delete(f); taken.add(f.name); continue; }   // 元のフォルダに戻すだけ
+    const name = freeName(f.name, taken);
+    taken.add(name);
+    vpath.set(f, rootName + '/' + (dir ? dir + '/' : '') + name);
+  }
+  sheetClose();
+  setOrganizing(false);
+  saveOps();
+  relib(window.scrollY);
+  ltoast(n + '件を「' + (parts.length ? parts[parts.length - 1] : rootName) + '」へ移動予定にしました');
+}
+function openPendSheet() {
+  const ops = opsList();
+  if (!ops.length) { sheetClose(); return; }
+  const box = sheetOpen('整理の内容（' + ops.length + '件）');
+  for (const o of ops) {
+    const r = document.createElement('div');
+    r.className = 'oprow ' + o.op;
+    r.innerHTML = '<span class="opk"></span><span class="opt"></span><button class="ib" type="button" aria-label="この予定を取り消す" title="取り消す"><svg class="ic" viewBox="0 0 24 24"><path d="M9 14 4.5 9.5 9 5"/><path d="M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3"/></svg></button>';
+    r.querySelector('.opk').textContent = o.op === 'del' ? '削除' : '移動';
+    r.querySelector('.opt').textContent = o.op === 'del' ? o.path
+      : o.path + ' → ' + (o.to || rootName) + '/' + (o.name !== baseOf(o.path) ? o.name : '');
+    r.querySelector('button').addEventListener('click', () => {
+      gone.delete(o.f);
+      vpath.delete(o.f);
+      saveOps();
+      relib(window.scrollY);
+      openPendSheet();
+    });
+    box.appendChild(r);
+  }
+  const help = document.createElement('p');
+  help.className = 'ohelp';
+  help.innerHTML = '「実行」でScriptableが開き、確認のあとでまとめて動かします。削除したファイルは元に戻せません。<br>初めて使うとき：Scriptableにスクリプト「<b></b>」を入れ、Scriptableの設定の<b>File Bookmarks</b>に、このフォルダ「<b></b>」かその親のフォルダを追加しておいてください。';
+  const bs = help.querySelectorAll('b');
+  bs[0].textContent = ORG_SCRIPT;
+  bs[2].textContent = rootName;
+  box.appendChild(help);
+  sheetBtn('すべて取り消す', '', () => { gone.clear(); vpath.clear(); saveOps(); sheetClose(); relib(window.scrollY); });
+  sheetBtn('内容をコピー', '', copyOps);
+  sheetBtn('Scriptableで実行', 'primary', () => { sheetClose(); runOps(); });
+}
+$('pendOpen').addEventListener('click', openPendSheet);
+$('pendRun').addEventListener('click', () => runOps());
+const opsData = () => JSON.stringify({ app: 'douga-cutter', v: 1, root: rootName, ops: plainOps() });
+async function copyOps() {
+  try { await navigator.clipboard.writeText(opsData()); ltoast('コピーしました。Scriptableで「' + ORG_SCRIPT + '」を実行すると、この内容で動きます', 5000); }
+  catch (e) { ltoast('コピーできませんでした'); }
+}
+function runOps() {
+  const ops = plainOps();
+  if (!ops.length) return;
+  const url = 'scriptable:///run?scriptName=' + encodeURIComponent(ORG_SCRIPT) + '&data=' + encodeURIComponent(opsData());
+  sentOps = JSON.stringify(ops);
+  window.__vcLastLaunch = url;   // 確認用
+  updateOrgUI();
+  if (url.length > 60000) { copyOps(); return; }   // 長すぎるときはコピーで渡す
+  let ok = true;
+  try {
+    if (window.top === window) location.href = url;
+    else ok = !!window.open(url, '_blank');
+  } catch (e) { ok = false; }
+  if (!ok) ltoast('ここからはScriptableを開けませんでした。整理の内容を開いて「内容をコピー」してから、Scriptableで「' + ORG_SCRIPT + '」を実行してください', 7000);
 }
 
 /* 一覧の絵：画面に入ったものだけ、1件ずつ順番に作る。
@@ -766,10 +1100,11 @@ const setDu = (el, res) => {
 };
 const setPg = (el, res) => {
   const pg = el.querySelector('.pg');
-  if (!pg || !res.pages) return;
-  pg.textContent = res.pages + 'ページ';
+  if (!pg) return;
+  const t = (res && res.pages ? res.pages + 'ページ・' : '') + fmtSize(el._f.size);
+  pg.textContent = t;
   pg.hidden = false;
-  el.setAttribute('aria-label', titleOf(el._f) + '（PDF・' + res.pages + 'ページ）');
+  el.setAttribute('aria-label', titleOf(el._f) + '（PDF・' + t + '）');
 };
 function fitCanvas(cv) {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -803,50 +1138,45 @@ function paintTile(el, res) {
   im.src = res.img;
 }
 
-/* フォルダの帯：各PDFの1ページ目を左から、行の右端の「›」の手前まで並べる。端で切れる1枚は、続きがあるしるしにぼかす。
-   名前と数は帯の下側に重ねる。作ってあるものは今すぐ並べ、まだのPDFに来たらそれを返す（その先は順番待ちの列で作る） */
-const STRIP_H = 96, STRIP_GAP = 3;
-const stripMaxOf = (el) => Math.max(STRIP_H, el.querySelector('.fstrip').clientWidth);
-function stripStep(el, max) {
-  if (!el._st) el._st = { i: 0, n: 0, used: 0, max: max || stripMaxOf(el), done: false };
-  const st = el._st, list = stripOf(el._d), box = el.querySelector('.fstrip');
-  while (!st.done && st.i < list.length) {
-    const x = st.n ? st.used + STRIP_GAP : 0, room = st.max - x;
-    if (room < 16) break;   // 端まで来た
-    const res = thumbCache.get('p1|' + keyOf(list[st.i]));
-    if (!res) return list[st.i];
-    st.i++;
-    if (!res.img) continue;   // 読めなかったPDFは飛ばす
-    const w = Math.min(st.max, Math.round(STRIP_H * res.ar));
-    const im = new Image();
-    im.alt = '';
-    im.style.width = w + 'px';
-    im.src = res.img;
-    box.appendChild(im);
-    st.used = x + w;
-    st.n++;
-    if (w > room) { box.classList.add('more'); break; }
+/* フォルダの帯：中の動画は1コマ、PDFは1ページ目。行が画面に近づいたら枠を並べ、
+   枠が見えたものから順番に絵を作る（横にスクロールした先も、見えたときに作る）。名前と数は帯の下側に重ねる */
+const STRIP_H = 96;
+const slotKind = (f) => (isPdf(f) ? 'p1' : 'v1');
+const updFade = (box) => box.classList.toggle('more', box.scrollLeft + box.clientWidth < box.scrollWidth - 2);
+const rowIO = new IntersectionObserver((ents) => {
+  for (const en of ents) if (en.isIntersecting) { rowIO.unobserve(en.target); fillStrip(en.target); }
+}, { rootMargin: '400px 0px' });
+function fillStrip(row) {
+  const box = row.querySelector('.fstrip');
+  if (!box || box.childElementCount) return;
+  const d = row._d, list = stripOf(d), frag = document.createDocumentFragment();
+  for (const f of list) {
+    const sp = document.createElement('span');
+    sp.className = 'th';
+    sp._f = f;
+    sp._kind = slotKind(f);
+    const res = thumbCache.get(sp._kind + '|' + keyOf(f));
+    sp.style.width = Math.round(STRIP_H * ((res && res.ar) || (sp._kind === 'p1' ? 0.707 : 16 / 9))) + 'px';
+    if (res) paintSlot(sp, res); else tio.observe(sp);
+    frag.appendChild(sp);
   }
-  st.done = true;
-  return null;
+  const rest = d.n + d.np - list.length;
+  if (rest > 0) {
+    const r = document.createElement('span');
+    r.className = 'th rest';
+    r.textContent = 'ほか ' + rest;
+    frag.appendChild(r);
+  }
+  box.appendChild(frag);
+  box.addEventListener('scroll', () => updFade(box), { passive: true });
+  requestAnimationFrame(() => updFade(box));
 }
-let rsT = 0;
-addEventListener('resize', () => {   // 画面を回したら、帯を新しい幅で並べ直す
-  clearTimeout(rsT);
-  rsT = setTimeout(() => {
-    if (mode !== 'lib') return;
-    const els = [...document.querySelectorAll('#libItems .ditem.withstrip')];
-    if (!els.length) return;
-    const max = stripMaxOf(els[0]);
-    for (const el of els) {
-      if (el._st && Math.abs(el._st.max - max) < 1) continue;
-      el._st = null;
-      el.querySelector('.fstrip').textContent = '';
-      el.querySelector('.fstrip').classList.remove('more');
-      if (stripStep(el, max)) tio.observe(el);
-    }
-  }, 250);
-});
+function paintSlot(sp, res) {
+  if (res.ar) sp.style.width = Math.round(STRIP_H * res.ar) + 'px';
+  if (res.img) sp.style.backgroundImage = 'url("' + res.img + '")';
+  const box = sp.parentElement;
+  if (box) updFade(box);
+}
 
 async function videoFilm(el, tv) {
   const res = { img: null, dur: 0 };
@@ -874,6 +1204,32 @@ async function videoFilm(el, tv) {
           drawn++;
         }
         if (drawn) res.img = await toBlobURL(cv);
+      }
+    }
+  } catch (e) {}
+  tv.pause();
+  tv.removeAttribute('src');
+  tv.load();
+  URL.revokeObjectURL(u);
+  return res;
+}
+
+async function frameOne(f, tv) {
+  const res = { img: null, ar: 16 / 9 };
+  const u = URL.createObjectURL(f);
+  try {
+    tv.src = u;
+    tv.play().then(() => tv.pause()).catch(() => {});
+    if (await once(tv, 'loadeddata', 8000)) {
+      const vw = tv.videoWidth, vh = tv.videoHeight, d = Number.isFinite(tv.duration) ? tv.duration : 0;
+      if (vw && vh) {
+        res.ar = vw / vh;
+        if (d > 0) { tv.currentTime = Math.min(d * 0.1, Math.max(0, d - 0.05)); await once(tv, 'seeked', 5000); }
+        const H = Math.round(STRIP_H * thumbDpr()), W = Math.max(1, Math.round(H * res.ar));
+        const cv = newCanvas(W, H);
+        cv.getContext('2d').drawImage(tv, 0, 0, W, H);
+        res.img = await toBlobURL(cv, 0.8);
+        dropCanvas(cv);
       }
     }
   } catch (e) {}
@@ -984,12 +1340,14 @@ async function runThumbQ() {
       const el = tq.shift();
       if (!el.isConnected) continue;
       const kind = el._kind || 'video';
-      if (kind === 'fold') {
-        let f;
-        while (el.isConnected && mode === 'lib' && (f = stripStep(el))) thumbCache.set('p1|' + keyOf(f), await pageOne(f));
+      if (!el._f) continue;
+      if (kind === 'p1' || kind === 'v1') {   // フォルダの帯の1枚
+        const k = kind + '|' + keyOf(el._f);
+        let res = thumbCache.get(k);
+        if (!res) { res = kind === 'p1' ? await pageOne(el._f) : await frameOne(el._f, tv); thumbCache.set(k, res); }
+        paintSlot(el, res);
         continue;
       }
-      if (!el._f) continue;
       const k = (kind === 'tile' ? 'tile|' : '') + keyOf(el._f);
       let res = thumbCache.get(k);
       if (!res) {
@@ -1039,7 +1397,13 @@ function closePdf() {
 
 function useFiles(files, fromDir) {
   if (busy) return;
-  const L = buildLib(files, fromDir);
+  vpath.clear(); gone.clear(); sel.clear();
+  organizing = false; sentOps = ''; selNode = null;
+  allFiles = files;
+  libFromDir = !!fromDir;
+  rootName = fromDir && files.length ? origOf(files[0]).split('/')[0] : '';
+  if (rootName) restoreOps();
+  const L = buildLib(liveFiles(), fromDir);
   if (!L) {
     if (mode !== 'start') setMode('start');
     const n = $('notice');
@@ -1072,42 +1436,50 @@ $('prevBtn').addEventListener('click', () => playAt(playNode, playIdx - 1));
 $('nextBtn').addEventListener('click', () => playAt(playNode, playIdx + 1));
 $('upBtn').addEventListener('click', goUp);
 
-/* 一覧：右にはらうと、ひとつ上のフォルダへ。上下のスクロールはそのまま */
-const libSec = $('lib'), libUl = $('libItems');
-let ls = null, swallowUntil = 0;
+/* 一覧：画面の左端から右へはらうと、ひとつ上のフォルダへ（Safariの「戻る」と同じ）。
+   左端の細い帯だけで受けるので、フォルダの帯の横スクロールとはぶつからない。帯の上のタップは下のものに渡す */
+const edge = $('edge'), libUl = $('libItems');
+let ls = null;
 const libSlide = (x, op, ms) => {
   libUl.style.transition = ms ? 'transform ' + ms + 'ms ease, opacity ' + ms + 'ms ease' : '';
   libUl.style.transform = x ? 'translateX(' + Math.round(x) + 'px)' : '';
   libUl.style.opacity = op >= 1 ? '' : String(op);
 };
-libSec.addEventListener('pointerdown', (e) => {
+edge.addEventListener('pointerdown', (e) => {
   ls = null;
   if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
   ls = { id: e.pointerId, x: e.clientX, y: e.clientY, dir: '', dx: 0, v: 0, lx: e.clientX, lt: performance.now() };
+  try { edge.setPointerCapture(e.pointerId); } catch (x) {}
 });
-libSec.addEventListener('pointermove', (e) => {
+edge.addEventListener('pointermove', (e) => {
   if (!ls || e.pointerId !== ls.id) return;
   const dx = e.clientX - ls.x, dy = e.clientY - ls.y;
   if (!ls.dir) {
-    if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
-    if (dx > 0 && Math.abs(dx) > Math.abs(dy) * 1.3) {
-      ls.dir = 'x';
-      libUl.classList.add('moving');
-      try { libSec.setPointerCapture(e.pointerId); } catch (x) {}
-    } else { ls = null; return; }
+    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+    if (dx > 0 && Math.abs(dx) > Math.abs(dy) * 1.2) { ls.dir = 'x'; libUl.classList.add('moving'); }
+    else { ls.dir = 'no'; return; }
   }
+  if (ls.dir !== 'x') return;
   const now = performance.now();
   ls.v = (e.clientX - ls.lx) / Math.max(1, now - ls.lt);
   ls.lx = e.clientX; ls.lt = now; ls.dx = Math.max(0, dx);
   const can = !!(cwd && cwd.parent);
   libSlide(can ? ls.dx : ls.dx * 0.3, can ? Math.max(0.4, 1 - ls.dx / 600) : 1, 0);
 });
-const endLibSwipe = (commit) => {
+function forwardTap(x, y) {   // 左端の帯へのタップは、その下にある行やタイルを押したことにする
+  edge.style.pointerEvents = 'none';
+  const el = document.elementFromPoint(x, y);
+  edge.style.pointerEvents = '';
+  const t = el && el.closest('button, [role=button], label, a');
+  if (t) t.click();
+}
+const endLibSwipe = (commit, e) => {
   const g = ls;
   ls = null;
-  if (!g || g.dir !== 'x') return;
+  if (!g) return;
+  if (!g.dir) { if (commit && e) forwardTap(e.clientX, e.clientY); return; }
+  if (g.dir !== 'x') return;
   libUl.classList.remove('moving');
-  swallowUntil = performance.now() + 400;   // 指を離したときのタップで、下の行が開かないように
   const w = libUl.clientWidth || innerWidth;
   if (!(commit && mode === 'lib' && cwd && cwd.parent && flung(g.dx, g.v, w))) { libSlide(0, 1, 180); setTimeout(() => libSlide(0, 1, 0), 180); return; }
   libSlide(w, 0, 160);
@@ -1119,9 +1491,8 @@ const endLibSwipe = (commit) => {
     setTimeout(() => libSlide(0, 1, 0), 200);
   }, 160);
 };
-libSec.addEventListener('pointerup', () => endLibSwipe(true));
-libSec.addEventListener('pointercancel', () => endLibSwipe(false));
-libSec.addEventListener('click', (e) => { if (performance.now() < swallowUntil) { e.stopPropagation(); e.preventDefault(); } }, true);
+edge.addEventListener('pointerup', (e) => endLibSwipe(true, e));
+edge.addEventListener('pointercancel', () => endLibSwipe(false));
 
 v.addEventListener('loadedmetadata', () => {
   if (Number.isFinite(v.duration) && v.duration > 0) dur = v.duration;
