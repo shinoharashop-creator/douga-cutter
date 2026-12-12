@@ -1,9 +1,9 @@
 /* 動画カッター：オフラインでも起動できるようにするサービスワーカー
    アプリ本体はキャッシュからすぐ表示し、裏で最新版を取りにいく（次に開いたときに反映）。
    変換エンジン（MP4/MOV以外の形式で使う）は、一度読み込んだらキャッシュから使う。 */
-const APP = 'douga-cutter-app-v1';
+const APP = 'douga-cutter-app-v2';
 const ENGINE = 'douga-cutter-engine-v1';
-const FILES = ['./', 'index.html', 'mp4cut.js', 'worker.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
+const FILES = ['./', 'index.html', 'mp4cut.js', 'worker.js', 'pdfview.js', 'pdf.min.js', 'pdf.worker.min.js', 'jbig2.wasm', 'openjpeg.wasm', 'qcms_bg.wasm', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(APP).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

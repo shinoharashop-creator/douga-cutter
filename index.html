@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <title>動画カッター</title>
-<meta name="description" content="フォルダの動画を一覧で見て、残したい部分だけを無劣化でつなげて書き出す動画プレイヤー">
+<meta name="description" content="フォルダの動画とPDFを一覧で見て、動画は残したい部分だけを無劣化でつなげ、PDFはページを削除して書き出すビューアー">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -56,11 +56,11 @@ svg{display:block}
   <button class="ib" id="upBtn" aria-label="ひとつ上のフォルダへ" title="ひとつ上のフォルダへ"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5.5 8.5 12l6.5 6.5"/></svg></button>
   <nav class="path" id="libPath" aria-label="今いるフォルダ"></nav>
   <label class="ib" for="dirIn" role="button" tabindex="0" aria-label="別のフォルダを開く" title="別のフォルダを開く"><svg class="ic" viewBox="0 0 24 24"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.2h8.5A1.5 1.5 0 0 1 21 9.7v7.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg></label>
-  <label class="ib" for="fileIn" role="button" tabindex="0" aria-label="動画を選ぶ" title="動画を選ぶ"><svg class="ic" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M7.5 5v14M16.5 5v14M3.5 9.5h4M3.5 14.5h4M16.5 9.5h4M16.5 14.5h4"/></svg></label>
+  <label class="ib" for="fileIn" role="button" tabindex="0" aria-label="ファイルを選ぶ" title="ファイルを選ぶ"><svg class="ic" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M7.5 5v14M16.5 5v14M3.5 9.5h4M3.5 14.5h4M16.5 9.5h4M16.5 14.5h4"/></svg></label>
 </header>
 <header class="bar" id="barPlay" hidden><h1 id="title"></h1></header>
 <input id="dirIn" class="vh" type="file" webkitdirectory multiple tabindex="-1">
-<input id="fileIn" class="vh" type="file" multiple accept="video/*,.mp4,.mov,.m4v,.webm,.mkv" tabindex="-1">
+<input id="fileIn" class="vh" type="file" multiple accept="video/*,.mp4,.mov,.m4v,.webm,.mkv,application/pdf,.pdf" tabindex="-1">
 
 <style>
 .start{display:grid;gap:10px;padding:14px 12px}
@@ -70,7 +70,7 @@ svg{display:block}
 </style>
 <section class="start" id="start">
   <label class="btn primary" for="dirIn" role="button" tabindex="0"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.2h8.5A1.5 1.5 0 0 1 21 9.7v7.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>フォルダを開く</label>
-  <label class="btn" for="fileIn" role="button" tabindex="0"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M7.5 5v14M16.5 5v14M3.5 9.5h4M3.5 14.5h4M16.5 9.5h4M16.5 14.5h4"/></svg>動画を選ぶ</label>
+  <label class="btn" for="fileIn" role="button" tabindex="0"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M7.5 5v14M16.5 5v14M3.5 9.5h4M3.5 14.5h4M16.5 9.5h4M16.5 14.5h4"/></svg>ファイルを選ぶ</label>
   <p class="notice" id="notice" hidden></p>
 </section>
 
@@ -89,6 +89,12 @@ svg{display:block}
 .cap .du{color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
 .cap .mk{display:inline-flex;align-items:center;gap:2px;color:var(--keep);font-size:12px;font-weight:700}
 .cap .mk .ic{width:15px;height:15px}
+.cap .doc{flex:none;width:16px;height:16px;color:var(--mute)}
+.ditem.withcov{min-height:62px}
+.cov{position:relative;flex:none;width:40px;height:52px}
+.cov canvas{display:block;width:40px;height:52px;border-radius:4px;background:#14171c}
+.cov .ic{position:absolute;right:-6px;bottom:-5px;width:19px;height:19px;padding:2px;border-radius:6px;background:#000;color:var(--keep)}
+body.m-pdf{overflow:hidden}
 </style>
 <section id="lib" hidden><ul class="items" id="libItems"></ul></section>
 
@@ -213,6 +219,7 @@ body:not(.editing) .edit{display:none}
 
 </div>
 <script src="mp4cut.js"></script>
+<script src="pdfview.js"></script>
 <script>
 {
 const $ = (id) => document.getElementById(id);
@@ -491,7 +498,7 @@ ro.observe(strip);
 /* ---------- 画面の切り替え（はじめ／一覧／再生） ---------- */
 function setMode(m) {
   mode = m;
-  body.classList.remove('m-start', 'm-lib', 'm-play');
+  body.classList.remove('m-start', 'm-lib', 'm-play', 'm-pdf');
   body.classList.add('m-' + m);
   $('barStart').hidden = $('start').hidden = m !== 'start';
   $('barLib').hidden = $('lib').hidden = m !== 'lib';
@@ -578,16 +585,18 @@ function closePlayer() {
   else { lib = null; playNode = null; setMode('start'); }
 }
 
-/* ---------- フォルダの一覧 ---------- */
+/* ---------- フォルダの一覧（動画とPDF） ---------- */
 const VIDEO_EXT = /\.(mp4|m4v|mov|qt|webm|mkv|avi|wmv|flv|3gp|3g2|ts|mts|m2ts|mpe?g|ogv)$/i;
 const coll = new Intl.Collator('ja', { numeric: true, sensitivity: 'base' });
-const isVideo = (f) => ((f.type || '').startsWith('video/') || VIDEO_EXT.test(f.name)) && !relOf(f).split('/').some((part) => part.startsWith('.'));
+const hiddenPath = (f) => relOf(f).split('/').some((part) => part.startsWith('.'));
+const isVideo = (f) => ((f.type || '').startsWith('video/') || VIDEO_EXT.test(f.name)) && !hiddenPath(f);
+const isPdf = (f) => (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) && !hiddenPath(f);
 function buildLib(files, fromDir) {
-  const vids = files.filter(isVideo);
-  if (!vids.length) return null;
-  const mk = (name, parent) => ({ name, parent, dirs: [], vids: [], n: 0 });
+  const media = files.filter((f) => isVideo(f) || isPdf(f));
+  if (!media.length) return null;
+  const mk = (name, parent) => ({ name, parent, dirs: [], vids: [], pdfs: [], items: [], n: 0, np: 0, cover: undefined });
   let root = mk('', null);
-  for (const f of vids) {
+  for (const f of media) {
     const parts = relOf(f).split('/');
     let node = root;
     for (const part of parts.slice(0, -1)) {
@@ -595,23 +604,37 @@ function buildLib(files, fromDir) {
       if (!c) { c = mk(part, node); node.dirs.push(c); }
       node = c;
     }
-    node.vids.push(f);
+    (isPdf(f) ? node.pdfs : node.vids).push(f);
   }
-  if (!root.vids.length && root.dirs.length === 1) { root = root.dirs[0]; root.parent = null; }
-  if (!root.name) root.name = '選んだ動画';
+  if (!root.vids.length && !root.pdfs.length && root.dirs.length === 1) { root = root.dirs[0]; root.parent = null; }
+  if (!root.name) root.name = '選んだファイル';
   const fin = (d) => {
-    d.dirs.sort((x, y) => coll.compare(x.name, y.name));
-    d.vids.sort((x, y) => coll.compare(x.name, y.name));
-    d.n = d.vids.length + d.dirs.reduce((a, c) => a + fin(c), 0);
-    return d.n;
+    const byName = (x, y) => coll.compare(x.name, y.name);
+    d.dirs.sort(byName);
+    d.vids.sort(byName);
+    d.pdfs.sort(byName);
+    d.items = d.vids.map((f) => ({ f, pdf: false })).concat(d.pdfs.map((f) => ({ f, pdf: true }))).sort((x, y) => byName(x.f, y.f));
+    d.n = d.vids.length;
+    d.np = d.pdfs.length;
+    for (const c of d.dirs) { fin(c); d.n += c.n; d.np += c.np; }
   };
   fin(root);
-  return { root, count: vids.length, list: fromDir || vids.length > 1 };
+  return { root, count: media.length, list: fromDir || media.length > 1 };
 }
+/* フォルダの表紙：そのフォルダの最初のPDF（名前順）。なければサブフォルダの中の最初のPDF */
+function coverOf(d) {
+  if (d.cover === undefined) {
+    d.cover = d.pdfs[0] || null;
+    for (const c of d.dirs) { if (d.cover) break; d.cover = coverOf(c); }
+  }
+  return d.cover;
+}
+const countText = (d) => [d.n ? d.n + '本' : '', d.np ? 'PDF ' + d.np : ''].filter(Boolean).join('・');
 
 const SVG_FOLDER = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.2h8.5A1.5 1.5 0 0 1 21 9.7v7.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>';
 const SVG_CHEV = '<svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg>';
 const SVG_CUT = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.5" cy="7" r="2.6"/><circle cx="6.5" cy="17" r="2.6"/><path d="M8.8 8.5 19.5 17M8.8 15.5 19.5 7"/></svg>';
+const SVG_DOC = '<svg class="ic doc" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l4.5 4.5v11A1.5 1.5 0 0 1 17 20.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5z"/><path d="M14 3.5V8h4.5"/></svg>';
 
 function showLib(node) {
   cwd = node || lib.root;
@@ -645,60 +668,181 @@ function renderLib() {
   ul.textContent = '';
   tq = [];
   let lastEl = null;
+  const add = (b) => { const li = document.createElement('li'); li.appendChild(b); ul.appendChild(li); };
   for (const d of node.dirs) {
-    const li = document.createElement('li');
+    const cov = coverOf(d);
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'ditem';
-    b.innerHTML = SVG_FOLDER + '<span class="nm"></span><span class="ct"></span>' + SVG_CHEV;
+    b.className = 'ditem' + (cov ? ' withcov' : '');
+    b.innerHTML = (cov ? '<span class="cov"><canvas></canvas>' + SVG_FOLDER + '</span>' : SVG_FOLDER) + '<span class="nm"></span><span class="ct"></span>' + SVG_CHEV;
     b.querySelector('.nm').textContent = d.name;
-    b.querySelector('.ct').textContent = d.n + '本';
+    b.querySelector('.ct').textContent = countText(d);
     b.addEventListener('click', () => showLib(d));
-    li.appendChild(b);
-    ul.appendChild(li);
+    add(b);
+    if (cov) {
+      b._f = cov;
+      b._kind = 'cover';
+      const res = thumbCache.get('cover|' + keyOf(cov));
+      if (res) paintCover(b, res); else tio.observe(b);
+    }
   }
-  node.vids.forEach((f, i) => {
-    const k = keyOf(f), res = thumbCache.get(k), m = marksBy.get(k);
-    const li = document.createElement('li');
+  for (const it of node.items) {
+    const f = it.f, k = keyOf(f), res = thumbCache.get(k), m = it.pdf ? null : marksBy.get(k);
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'vitem';
-    b.innerHTML = '<canvas class="film"></canvas><span class="cap"><span class="nm"></span>' + (m && m.length ? '<span class="mk">' + SVG_CUT + m.length + '</span>' : '') + '<span class="du"></span></span>';
+    b.className = 'vitem' + (it.pdf ? ' pdf' : '');
+    b.innerHTML = '<canvas class="film"></canvas><span class="cap">' + (it.pdf ? SVG_DOC : '') + '<span class="nm"></span>' + (m && m.length ? '<span class="mk">' + SVG_CUT + m.length + '</span>' : '') + '<span class="du"></span></span>';
     b.querySelector('.nm').textContent = titleOf(f);
-    b.setAttribute('aria-label', titleOf(f) + (m && m.length ? '（区間 ' + m.length + '）' : ''));
+    b.setAttribute('aria-label', titleOf(f) + (it.pdf ? '（PDF）' : '') + (m && m.length ? '（区間 ' + m.length + '）' : ''));
     b._f = f;
-    li.appendChild(b);
-    ul.appendChild(li);
+    b._kind = it.pdf ? 'pdf' : 'video';
+    if (it.pdf) b.querySelector('.du').textContent = fmtSize(f.size);
+    add(b);
     if (res) paintFilm(b, res); else tio.observe(b);
     if (k === lastKey) { b.classList.add('last'); lastEl = b; }
-    b.addEventListener('click', () => playAt(node, i));
-  });
+    b.addEventListener('click', () => { if (it.pdf) openPdf(f); else playAt(node, node.vids.indexOf(f)); });
+  }
   if (lastEl) lastEl.scrollIntoView({ block: 'center' });
   else window.scrollTo(0, 0);
 }
 
-/* 一覧のコマの帯：画面に入った動画だけ、1本ずつ順番に何コマか取り出して横に並べる */
+/* 一覧の絵：画面に入った行だけ、1件ずつ順番に作る。
+   動画は何コマか、PDFは先頭のページを何枚か横に並べる。フォルダは表紙のPDFの1ページ目 */
 const thumbCache = new Map();
 let tq = [], tqBusy = false;
 const tio = new IntersectionObserver((ents) => {
   for (const en of ents) if (en.isIntersecting) { tio.unobserve(en.target); tq.push(en.target); }
   runThumbQ();
 }, { rootMargin: '300px 0px' });
-const setDu = (el, d) => { const du = el.querySelector('.du'); if (du && d) du.textContent = clock(d, true); };
+const setDu = (el, res) => {
+  const du = el.querySelector('.du');
+  if (!du) return;
+  if (res.pages) du.textContent = res.pages + 'ページ';
+  else if (res.dur) du.textContent = clock(res.dur, true);
+};
 function fitCanvas(cv) {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.width = Math.max(1, Math.round(cv.clientWidth * dpr));
   cv.height = Math.max(1, Math.round(cv.clientHeight * dpr));
   return dpr;
 }
-function paintFilm(el, res) {
-  setDu(el, res.dur);
-  if (!res.img) return;
-  const cv = el.querySelector('canvas');
+const toBlobURL = (cv) => new Promise((r) => cv.toBlob((bl) => r(bl ? URL.createObjectURL(bl) : null), 'image/jpeg', 0.78));
+function drawImg(cv, src) {
   const im = new Image();
   im.onload = () => { fitCanvas(cv); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); };
-  im.src = res.img;
+  im.src = src;
 }
+function paintFilm(el, res) {
+  setDu(el, res);
+  if (res.img) drawImg(el.querySelector('canvas'), res.img);
+}
+function paintCover(el, res) { if (res.img) drawImg(el.querySelector('.cov canvas'), res.img); }
+
+async function videoFilm(el, tv) {
+  const res = { img: null, dur: 0 };
+  const cv = el.querySelector('canvas');
+  const dpr = fitCanvas(cv), W = cv.width, H = cv.height;
+  const ctx = cv.getContext('2d');
+  const u = URL.createObjectURL(el._f);
+  try {
+    tv.src = u;
+    tv.play().then(() => tv.pause()).catch(() => {});
+    if (await once(tv, 'loadeddata', 8000)) {
+      res.dur = Number.isFinite(tv.duration) ? tv.duration : 0;
+      setDu(el, res);
+      const vw = tv.videoWidth, vh = tv.videoHeight;
+      if (vw && vh && res.dur > 0) {
+        const n = Math.max(3, Math.min(8, Math.round(W / (H * vw / vh))));
+        const cw = W / n;
+        let drawn = 0;
+        for (let i = 0; i < n; i++) {
+          tv.currentTime = Math.min(res.dur - 0.05, (i + 0.5) * res.dur / n);
+          if (!(await once(tv, 'seeked', 5000))) continue;
+          const sc = Math.max(cw / vw, H / vh), sw = cw / sc, sh = H / sc;
+          ctx.drawImage(tv, (vw - sw) / 2, (vh - sh) / 2, sw, sh, Math.round(i * cw), 0, Math.ceil(cw), H);
+          if (i) { ctx.fillStyle = '#000'; ctx.fillRect(Math.round(i * cw), 0, Math.max(1, Math.round(dpr)), H); }
+          drawn++;
+        }
+        if (drawn) res.img = await toBlobURL(cv);
+      }
+    }
+  } catch (e) {}
+  tv.pause();
+  tv.removeAttribute('src');
+  tv.load();
+  URL.revokeObjectURL(u);
+  return res;
+}
+
+/* PDFは pdf.js で、表示に要る部分だけをファイルから読む */
+let pdfKit = null;
+async function pdfReady() {
+  if (!pv) throw new Error('no pdf viewer');
+  if (!pdfKit) {
+    const plib = await pv.lib();
+    pdfKit = { lib: plib, worker: new plib.PDFWorker({ name: 'list' }), opts: pv.docOpts(plib) };
+  }
+  return pdfKit;
+}
+async function openPdfDoc(f) {
+  const { lib: plib, worker, opts } = await pdfReady();
+  const range = new plib.PDFDataRangeTransport(f.size, null);
+  range.requestDataRange = (begin, end) => {
+    f.slice(begin, end).arrayBuffer().then((buf) => range.onDataRange(begin, new Uint8Array(buf)), () => {});
+  };
+  const task = plib.getDocument({ ...opts, range, worker, disableAutoFetch: true, disableStream: true, rangeChunkSize: 262144 });
+  try { return { task, doc: await task.promise }; } catch (e) { task.destroy(); throw e; }
+}
+const pageCv = document.createElement('canvas');
+async function drawPage(doc, no, ctx, x, y, w, h) {   // the page, as large as fits in w×h, centred there
+  const page = await doc.getPage(no);
+  const v1 = page.getViewport({ scale: 1 });
+  const vp = page.getViewport({ scale: Math.min(w / v1.width, h / v1.height) });
+  pageCv.width = Math.max(1, Math.round(vp.width));
+  pageCv.height = Math.max(1, Math.round(vp.height));
+  await page.render({ canvas: pageCv, viewport: vp, background: '#fff' }).promise;
+  ctx.drawImage(pageCv, Math.round(x + (w - pageCv.width) / 2), Math.round(y + (h - pageCv.height) / 2));
+  page.cleanup();
+  return v1.width / v1.height;
+}
+async function pdfFilm(el) {
+  const res = { img: null, pages: 0 };
+  const cv = el.querySelector('canvas');
+  const dpr = fitCanvas(cv), W = cv.width, H = cv.height;
+  const ctx = cv.getContext('2d');
+  let task = null;
+  try {
+    const o = await openPdfDoc(el._f);
+    task = o.task;
+    res.pages = o.doc.numPages;
+    setDu(el, res);
+    const pad = Math.round(3 * dpr), first = await o.doc.getPage(1), v1 = first.getViewport({ scale: 1 });
+    const n = Math.max(1, Math.min(8, res.pages, Math.round(W / ((H - pad * 2) * v1.width / v1.height + pad * 2)) || 1));
+    const cw = W / n;
+    for (let i = 0; i < n; i++) {
+      if (!el.isConnected && i) break;
+      await drawPage(o.doc, i + 1, ctx, i * cw + pad, pad, cw - pad * 2, H - pad * 2);
+    }
+    res.img = await toBlobURL(cv);
+  } catch (e) {}
+  if (task) task.destroy();
+  return res;
+}
+async function pdfCover(el) {
+  const res = { img: null };
+  const cv = el.querySelector('.cov canvas');
+  fitCanvas(cv);
+  let task = null;
+  try {
+    const o = await openPdfDoc(el._f);
+    task = o.task;
+    await drawPage(o.doc, 1, cv.getContext('2d'), 0, 0, cv.width, cv.height);
+    res.img = await toBlobURL(cv);
+  } catch (e) {}
+  if (task) task.destroy();
+  return res;
+}
+
 async function runThumbQ() {
   if (tqBusy) return;
   tqBusy = true;
@@ -710,42 +854,14 @@ async function runThumbQ() {
     while (tq.length && mode === 'lib') {
       const el = tq.shift();
       if (!el.isConnected || !el._f) continue;
-      const k = keyOf(el._f);
+      const kind = el._kind || 'video';
+      const k = (kind === 'cover' ? 'cover|' : '') + keyOf(el._f);
       let res = thumbCache.get(k);
-      if (res) { paintFilm(el, res); continue; }
-      res = { img: null, dur: 0 };
-      const cv = el.querySelector('canvas');
-      const dpr = fitCanvas(cv), W = cv.width, H = cv.height;
-      const ctx = cv.getContext('2d');
-      const u = URL.createObjectURL(el._f);
-      try {
-        tv.src = u;
-        tv.play().then(() => tv.pause()).catch(() => {});
-        if (await once(tv, 'loadeddata', 8000)) {
-          res.dur = Number.isFinite(tv.duration) ? tv.duration : 0;
-          setDu(el, res.dur);
-          const vw = tv.videoWidth, vh = tv.videoHeight;
-          if (vw && vh && res.dur > 0) {
-            const n = Math.max(3, Math.min(8, Math.round(W / (H * vw / vh))));
-            const cw = W / n;
-            let drawn = 0;
-            for (let i = 0; i < n; i++) {
-              tv.currentTime = Math.min(res.dur - 0.05, (i + 0.5) * res.dur / n);
-              if (!(await once(tv, 'seeked', 5000))) continue;
-              const sc = Math.max(cw / vw, H / vh), sw = cw / sc, sh = H / sc;
-              ctx.drawImage(tv, (vw - sw) / 2, (vh - sh) / 2, sw, sh, Math.round(i * cw), 0, Math.ceil(cw), H);
-              if (i) { ctx.fillStyle = '#000'; ctx.fillRect(Math.round(i * cw), 0, Math.max(1, Math.round(dpr)), H); }
-              drawn++;
-            }
-            if (drawn) res.img = await new Promise((r) => cv.toBlob((bl) => r(bl ? URL.createObjectURL(bl) : null), 'image/jpeg', 0.75));
-          }
-        }
-      } catch (e) {}
-      tv.pause();
-      tv.removeAttribute('src');
-      tv.load();
-      URL.revokeObjectURL(u);
-      thumbCache.set(k, res);
+      if (!res) {
+        res = kind === 'video' ? await videoFilm(el, tv) : kind === 'pdf' ? await pdfFilm(el) : await pdfCover(el);
+        thumbCache.set(k, res);
+      }
+      if (kind === 'cover') paintCover(el, res); else paintFilm(el, res);
     }
   } finally {
     tqBusy = false;
@@ -757,21 +873,47 @@ function resetThumbs() {
   tq = [];
 }
 
+/* PDFを開く・閉じる（PDFビューアー部品の画面が上に重なる） */
+const BASE = new URL('.', document.baseURI).href;
+let pdfjsP = null;
+const loadPdfjs = () => pdfjsP || (pdfjsP = import(BASE + 'pdf.min.js').then((m) => {
+  m.GlobalWorkerOptions.workerSrc = BASE + 'pdf.worker.min.js';
+  return m;
+}).catch((e) => { pdfjsP = null; throw e; }));
+const pv = window.PdfView ? window.PdfView({
+  loadPdfjs,
+  base: BASE,
+  get online() { return !(window.claude && window.claude.use) && navigator.onLine; },
+  onClose: () => closePdf(),
+}) : null;
+function openPdf(f) {
+  if (!pv || busy) return;
+  lastKey = keyOf(f);
+  setMode('pdf');
+  pv.open(f).catch(() => {});
+}
+function closePdf() {
+  if (lib && lib.list) showLib(cwd || lib.root);
+  else { lib = null; setMode('start'); }
+}
+
 function useFiles(files, fromDir) {
   if (busy) return;
   const L = buildLib(files, fromDir);
   if (!L) {
     if (mode !== 'start') setMode('start');
     const n = $('notice');
-    n.textContent = fromDir ? 'このフォルダに動画が見つかりませんでした。' : '動画が選ばれていません。';
+    n.textContent = fromDir ? 'このフォルダに動画もPDFも見つかりませんでした。' : '動画かPDFを選んでください。';
     n.hidden = false;
     return;
   }
   resetThumbs();
   lib = L;
+  cwd = L.root;
   lastKey = '';
-  if (!L.list) playAt(L.root, 0);
-  else showLib(L.root);
+  if (L.list) showLib(L.root);
+  else if (L.root.pdfs.length) openPdf(L.root.pdfs[0]);
+  else playAt(L.root, 0);
 }
 $('dirIn').addEventListener('change', (e) => {
   const fs = Array.from(e.target.files || []);
