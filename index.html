@@ -18,7 +18,7 @@
    IDEA: 暗い映写室。動画が主役で、操作は親指の下に控える
    PICTURE: 黒地に浮かぶ動画と、コマを並べたフィルムの帯
    COLOUR and TYPE: 黒地に白、残す区間は青い光、切れ目は朱。端末の標準書体
-   LAYOUT: 一覧はコマの帯と題名を詰めて積み、PDFは2ページのタイルで格子に並べる。再生は上に題名、中央に動画、下に操作。編集ボタンで編集の道具が現れる */
+   LAYOUT: 一覧はコマの帯と題名を詰めて積み、PDFは同じ高さの2ページのタイルで格子に並べ、フォルダはPDFの帯に名前を重ねる。再生は上に題名、中央に動画、下に操作。編集ボタンで編集の道具が現れる */
 :root{color-scheme:dark;--bg:#000;--ink:#f1f3f6;--mute:#8b93a0;--line:#23272e;--card:#111318;--card2:#1c2027;--keep:#4ea3ff;--keep-ink:#00162b;--cut:#ff5f69}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -82,16 +82,17 @@ svg{display:block}
 .ditem .nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ditem .ct{color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
 .ditem .chev{width:18px;height:18px;color:#59606b}
-.ditem.withstrip{padding:5px 6px 5px 5px}
-.fstrip{flex:none;display:flex;gap:3px;width:50%;height:84px;overflow:hidden}
+.ditem.withstrip{padding:0 6px 0 0;gap:6px;overflow:hidden}
+.fwrap{position:relative;flex:1;height:96px;overflow:hidden}
+.fstrip{display:flex;gap:3px;height:100%;overflow:hidden}
 .fstrip.more{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent)}
-.fstrip img{flex:none;display:block;height:84px;border-radius:4px;object-fit:contain}
-.dtx{flex:1;display:flex;flex-direction:column;justify-content:center;gap:3px}
-.dn{display:flex;align-items:center;gap:6px}
-.dn .ic{flex:none;width:20px;height:20px}
-.withstrip .nm{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.3;overflow-wrap:anywhere}
+.fstrip img{flex:none;display:block;height:100%;border-radius:3px;object-fit:contain}
+.fcap{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:6px;padding:20px 8px 6px 9px;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.8) 60%);color:#fff;pointer-events:none}
+.fcap .ic{flex:none;width:18px;height:18px;color:var(--keep)}
+.fcap .nm{font-weight:600;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.fcap .ct{flex:none;color:rgba(255,255,255,.78);font-size:12px}
 .pitem{display:block;width:100%;padding:0;border:0;background:none;color:var(--ink);text-align:left;cursor:pointer}
-.pth{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:1.414;border-radius:6px;background:#14171c;overflow:hidden}
+.pth{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:1.44;border-radius:6px;background:#14171c;overflow:hidden}
 .pth img{position:absolute;inset:0;display:block;width:100%;height:100%}
 .pth .doc,.pth .lk{width:34px;height:34px;color:#3b414b}
 .pth img~.doc{display:none}
@@ -108,6 +109,8 @@ svg{display:block}
 .cap .mk{display:inline-flex;align-items:center;gap:2px;color:var(--keep);font-size:12px;font-weight:700}
 .cap .mk .ic{width:15px;height:15px}
 body.m-pdf{overflow:hidden}
+#lib{touch-action:pan-y;min-height:calc(100vh - 56px);min-height:calc(100dvh - 56px)}
+.items.moving{will-change:transform}
 </style>
 <section id="lib" hidden><ul class="items" id="libItems"></ul></section>
 
@@ -117,7 +120,7 @@ body.m-play .app{display:flex;flex-direction:column;height:100vh;height:100dvh}
 .player{flex:1;min-height:0;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}
 .stage{position:relative;flex:1;min-height:140px;background:#000;overflow:hidden;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .stage.moving{will-change:transform}
-.stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;background:#000}
+.stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 0;display:block;background:#000}
 .touch{position:absolute;inset:0;touch-action:none}
 .flash{position:absolute;top:12px;left:50%;transform:translateX(-50%);max-width:92%;overflow:hidden;text-overflow:ellipsis;background:rgba(24,26,31,.8);color:#fff;padding:6px 14px;border-radius:999px;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;opacity:0;transition:opacity .18s;pointer-events:none;white-space:nowrap}
 .flash.on{opacity:1}
@@ -686,7 +689,7 @@ function renderLib() {
   const ul = $('libItems');
   ul.textContent = '';
   tq = [];
-  let lastEl = null;
+  let lastEl = null, upEl = null;
   const strips = [];
   const add = (b, cls) => { const li = document.createElement('li'); li.className = cls; li.appendChild(b); ul.appendChild(li); };
   for (const d of node.dirs) {
@@ -695,13 +698,14 @@ function renderLib() {
     b.type = 'button';
     b.className = 'ditem' + (n ? ' withstrip' : '');
     b.innerHTML = n
-      ? '<span class="fstrip" aria-hidden="true"></span><span class="dtx"><span class="dn">' + SVG_FOLDER + '<span class="nm"></span></span><span class="ct"></span></span>' + SVG_CHEV
+      ? '<span class="fwrap"><span class="fstrip" aria-hidden="true"></span><span class="fcap">' + SVG_FOLDER + '<span class="nm"></span><span class="ct"></span></span></span>' + SVG_CHEV
       : SVG_FOLDER + '<span class="nm"></span><span class="ct"></span>' + SVG_CHEV;
     b.querySelector('.nm').textContent = d.name;
     b.querySelector('.ct').textContent = countText(d);
     b.addEventListener('click', () => showLib(d));
     add(b, 'row');
     if (n) { b._d = d; b._kind = 'fold'; strips.push(b); }
+    if (d === upFrom) upEl = b;
   }
   for (const it of node.items) {
     const f = it.f, k = keyOf(f);
@@ -730,12 +734,21 @@ function renderLib() {
     if (k === lastKey) { b.classList.add('last'); lastEl = b; }
     b.addEventListener('click', () => { if (it.pdf) openPdf(f); else playAt(node, node.vids.indexOf(f)); });
   }
-  if (strips.length) {   // 帯の幅は行の半分まで。行はどれも同じ幅なので、測るのは1回だけ
+  if (strips.length) {   // 帯の幅は、行の右端の「›」の手前まで。行はどれも同じ幅なので、測るのは1回だけ
     const max = stripMaxOf(strips[0]);
     for (const b of strips) if (stripStep(b, max)) tio.observe(b);
   }
+  upFrom = null;
   if (lastEl) lastEl.scrollIntoView({ block: 'center' });
+  else if (upEl) upEl.scrollIntoView({ block: 'center' });   // 上に戻ったときは、いま出てきたフォルダの所
   else window.scrollTo(0, 0);
+}
+let upFrom = null;
+function goUp() {
+  if (!cwd || !cwd.parent) return false;
+  upFrom = cwd;
+  showLib(cwd.parent);
+  return true;
 }
 
 /* 一覧の絵：画面に入ったものだけ、1件ずつ順番に作る。
@@ -785,19 +798,15 @@ function paintTile(el, res) {
     if (res.locked && d) { d.outerHTML = SVG_LOCK; el.setAttribute('aria-label', titleOf(el._f) + '（PDF・パスワード付き）'); }
     return;
   }
-  box.style.aspectRatio = String(res.ar);
   let im = box.querySelector('img');
   if (!im) { im = new Image(); im.alt = ''; box.prepend(im); }
   im.src = res.img;
 }
 
-/* フォルダの帯：各PDFの1ページ目を左から、行の半分の幅まで並べる。端で切れる1枚は、続きがあるしるしにぼかす。
-   作ってあるものは今すぐ並べ、まだのPDFに来たらそれを返す（その先は順番待ちの列で作る） */
-const STRIP_H = 84, STRIP_GAP = 3;
-function stripMaxOf(el) {
-  const cs = getComputedStyle(el);
-  return Math.max(STRIP_H, (el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) / 2);
-}
+/* フォルダの帯：各PDFの1ページ目を左から、行の右端の「›」の手前まで並べる。端で切れる1枚は、続きがあるしるしにぼかす。
+   名前と数は帯の下側に重ねる。作ってあるものは今すぐ並べ、まだのPDFに来たらそれを返す（その先は順番待ちの列で作る） */
+const STRIP_H = 96, STRIP_GAP = 3;
+const stripMaxOf = (el) => Math.max(STRIP_H, el.querySelector('.fstrip').clientWidth);
 function stripStep(el, max) {
   if (!el._st) el._st = { i: 0, n: 0, used: 0, max: max || stripMaxOf(el), done: false };
   const st = el._st, list = stripOf(el._d), box = el.querySelector('.fstrip');
@@ -896,21 +905,28 @@ async function openPdfDoc(f) {
 }
 const pageCv = document.createElement('canvas');
 const aspectOf = (page) => { const v = page.getViewport({ scale: 1 }); return v.width / v.height; };
-async function paintPage(page, ctx, x, y, w, h) {   // そのページを w×h に収まる大きさで、真ん中に描く
+/* そのページを w×h の枠の真ん中に描く。ふつうは枠に収まる大きさ、cover なら枠いっぱいにして、はみ出す所は切り抜く
+   （切り抜く所は描かないので、そのぶん速い） */
+async function paintPage(page, ctx, x, y, w, h, cover) {
   const v1 = page.getViewport({ scale: 1 });
-  const vp = page.getViewport({ scale: Math.min(w / v1.width, h / v1.height) });
-  pageCv.width = Math.max(1, Math.round(vp.width));
-  pageCv.height = Math.max(1, Math.round(vp.height));
+  const s = (cover ? Math.max : Math.min)(w / v1.width, h / v1.height);
+  const pw = v1.width * s, ph = v1.height * s;
+  const cw = Math.max(1, Math.round(Math.min(w, pw))), ch = Math.max(1, Math.round(Math.min(h, ph)));
+  const vp = page.getViewport({ scale: s, offsetX: -Math.round((pw - cw) / 2), offsetY: -Math.round((ph - ch) / 2) });
+  pageCv.width = cw;
+  pageCv.height = ch;
   await page.render({ canvas: pageCv, viewport: vp, background: '#fff' }).promise;
-  ctx.drawImage(pageCv, Math.round(x + (w - pageCv.width) / 2), Math.round(y + (h - pageCv.height) / 2));
+  ctx.drawImage(pageCv, Math.round(x + (w - cw) / 2), Math.round(y + (h - ch) / 2));
   page.cleanup();
 }
-/* PDFのタイル：1ページ目と真ん中のページ。縦長は横に2枚、横長（1ページ目が横長）は縦に2枚積む */
+/* PDFのタイル：1ページ目と真ん中のページ。どのタイルも、縦長のページを2枚並べたときの高さ。
+   縦長は横に2枚、横長（1ページ目が横長）は縦に2枚。枠に合わないところは切り抜いて、高さは増やさない */
+const TILE_AR = 1.44;
 async function pdfTile(el) {
-  const res = { img: null, ar: 0, pages: 0 };
+  const res = { img: null, pages: 0 };
   const dpr = thumbDpr();
   const W = Math.max(60, Math.round((el.querySelector('.pth').clientWidth || 170) * dpr));
-  const gap = Math.max(2, Math.round(3 * dpr));
+  const H = Math.round(W / TILE_AR), gap = Math.max(2, Math.round(3 * dpr));
   let task = null;
   try {
     const o = await openPdfDoc(el._f);
@@ -919,24 +935,18 @@ async function pdfTile(el) {
     setPg(el, res);
     const pages = [await o.doc.getPage(1)];
     if (n >= 2) pages.push(await o.doc.getPage(Math.floor(n / 2) + 1));
-    const ars = pages.map(aspectOf);
-    let H, boxes;
-    if (ars[0] > 1.02) {   // 横長：幅いっぱいで縦に積む（縦長のページが混じったら、正方形の枠に収める）
-      const hs = ars.map((a) => Math.round(W / Math.max(1, a)));
-      H = hs.reduce((s, h) => s + h, 0) + gap * (hs.length - 1);
-      let y = 0;
-      boxes = hs.map((h) => { const b = [0, y, W, h]; y += h + gap; return b; });
-    } else {   // 縦長：同じ高さで横に並べる。1ページだけなら、2ページ分の高さで真ん中に
-      const as = ars.map((a) => Math.min(1, a));
-      H = Math.round((W - gap) / (as.length > 1 ? as[0] + as[1] : as[0] * 2));
-      const w0 = Math.round(as[0] * H);
-      boxes = as.length > 1 ? [[0, 0, w0, H], [w0 + gap, 0, W - w0 - gap, H]] : [[0, 0, W, H]];
+    let boxes;
+    if (aspectOf(pages[0]) > 1.02) {   // 横長：縦に積む
+      const h1 = Math.floor((H - gap) / 2);
+      boxes = pages.length > 1 ? [[0, 0, W, h1], [0, h1 + gap, W, H - h1 - gap]] : [[0, 0, W, H]];
+    } else {   // 縦長：横に並べる。1ページだけなら、その1枚を真ん中に
+      const bw = Math.floor((W - gap) / 2);
+      boxes = pages.length > 1 ? [[0, 0, bw, H], [bw + gap, 0, W - bw - gap, H]] : [[Math.round((W - bw) / 2), 0, bw, H]];
     }
     const cv = newCanvas(W, H), ctx = cv.getContext('2d');
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, W, H);
-    for (let i = 0; i < pages.length; i++) await paintPage(pages[i], ctx, ...boxes[i]);
-    res.ar = W / H;
+    for (let i = 0; i < pages.length; i++) await paintPage(pages[i], ctx, ...boxes[i], true);
     res.img = await toBlobURL(cv, 0.82);
     dropCanvas(cv);
   } catch (e) { res.locked = !!e && e.name === 'PasswordException'; }
@@ -1005,14 +1015,19 @@ const loadPdfjs = () => pdfjsP || (pdfjsP = import(BASE + 'pdf.min.js').then((m)
   m.GlobalWorkerOptions.workerSrc = BASE + 'pdf.worker.min.js';
   return m;
 }).catch((e) => { pdfjsP = null; throw e; }));
+let pdfNode = null, pdfIdx = -1;
 const pv = window.PdfView ? window.PdfView({
   loadPdfjs,
   base: BASE,
   get online() { return !(window.claude && window.claude.use) && navigator.onLine; },
   onClose: () => closePdf(),
+  sibling: (d) => { const i = pdfIdx + d; return pdfNode && i >= 0 && i < pdfNode.pdfs.length ? pdfNode.pdfs[i] : null; },
+  opened: (f) => { if (pdfNode) pdfIdx = pdfNode.pdfs.indexOf(f); lastKey = keyOf(f); },
 }) : null;
 function openPdf(f) {
   if (!pv || busy) return;
+  pdfNode = cwd || (lib && lib.root) || null;
+  pdfIdx = pdfNode ? pdfNode.pdfs.indexOf(f) : -1;
   lastKey = keyOf(f);
   setMode('pdf');
   pv.open(f).catch(() => {});
@@ -1055,7 +1070,58 @@ document.querySelectorAll('label[role=button]').forEach((l) => l.addEventListene
 }));
 $('prevBtn').addEventListener('click', () => playAt(playNode, playIdx - 1));
 $('nextBtn').addEventListener('click', () => playAt(playNode, playIdx + 1));
-$('upBtn').addEventListener('click', () => { if (cwd && cwd.parent) showLib(cwd.parent); });
+$('upBtn').addEventListener('click', goUp);
+
+/* 一覧：右にはらうと、ひとつ上のフォルダへ。上下のスクロールはそのまま */
+const libSec = $('lib'), libUl = $('libItems');
+let ls = null, swallowUntil = 0;
+const libSlide = (x, op, ms) => {
+  libUl.style.transition = ms ? 'transform ' + ms + 'ms ease, opacity ' + ms + 'ms ease' : '';
+  libUl.style.transform = x ? 'translateX(' + Math.round(x) + 'px)' : '';
+  libUl.style.opacity = op >= 1 ? '' : String(op);
+};
+libSec.addEventListener('pointerdown', (e) => {
+  ls = null;
+  if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  ls = { id: e.pointerId, x: e.clientX, y: e.clientY, dir: '', dx: 0, v: 0, lx: e.clientX, lt: performance.now() };
+});
+libSec.addEventListener('pointermove', (e) => {
+  if (!ls || e.pointerId !== ls.id) return;
+  const dx = e.clientX - ls.x, dy = e.clientY - ls.y;
+  if (!ls.dir) {
+    if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
+    if (dx > 0 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+      ls.dir = 'x';
+      libUl.classList.add('moving');
+      try { libSec.setPointerCapture(e.pointerId); } catch (x) {}
+    } else { ls = null; return; }
+  }
+  const now = performance.now();
+  ls.v = (e.clientX - ls.lx) / Math.max(1, now - ls.lt);
+  ls.lx = e.clientX; ls.lt = now; ls.dx = Math.max(0, dx);
+  const can = !!(cwd && cwd.parent);
+  libSlide(can ? ls.dx : ls.dx * 0.3, can ? Math.max(0.4, 1 - ls.dx / 600) : 1, 0);
+});
+const endLibSwipe = (commit) => {
+  const g = ls;
+  ls = null;
+  if (!g || g.dir !== 'x') return;
+  libUl.classList.remove('moving');
+  swallowUntil = performance.now() + 400;   // 指を離したときのタップで、下の行が開かないように
+  const w = libUl.clientWidth || innerWidth;
+  if (!(commit && mode === 'lib' && cwd && cwd.parent && flung(g.dx, g.v, w))) { libSlide(0, 1, 180); setTimeout(() => libSlide(0, 1, 0), 180); return; }
+  libSlide(w, 0, 160);
+  setTimeout(() => {
+    libSlide(-w * 0.3, 0, 0);
+    goUp();
+    void libUl.offsetWidth;
+    libSlide(0, 1, 200);
+    setTimeout(() => libSlide(0, 1, 0), 200);
+  }, 160);
+};
+libSec.addEventListener('pointerup', () => endLibSwipe(true));
+libSec.addEventListener('pointercancel', () => endLibSwipe(false));
+libSec.addEventListener('click', (e) => { if (performance.now() < swallowUntil) { e.stopPropagation(); e.preventDefault(); } }, true);
 
 v.addEventListener('loadedmetadata', () => {
   if (Number.isFinite(v.duration) && v.duration > 0) dur = v.duration;
@@ -1107,11 +1173,14 @@ $('rate').addEventListener('change', (e) => {
 
 /* 画面のタップ：左右ダブルタップで送り・戻し、それ以外のタップで再生／一時停止
    長押し：押している間だけ早送り。2倍→4倍→…→128倍と1秒ごとに速くなる（左側は巻き戻し）
-   下に引いて離す：閉じて一覧へ */
+   下に引いて離す：閉じて一覧へ。左右にはらう：次・前の動画へ（同じフォルダの中） */
 const HOLD_SPEEDS = [2, 4, 8, 16, 32, 64, 128];
 let holding = false, holdTimer = 0, holdTick = 0, holdLevel = 0, holdDir = 1, holdWasPaused = false, scanTimer = 0, scanPos = 0;
 let tapTimer = 0, lastTap = 0, lastZone = '', skipUntil = 0, downX = 0, downY = 0, moved = false;
-let isDown = false, pulling = false, pull = 0;
+let isDown = false, pulling = false, pull = 0, swiping = false, swipeX = 0, swipeV = 0, swipeLX = 0, swipeLT = 0;
+const canGo = (d) => !!playNode && playIdx + d >= 0 && playIdx + d < playNode.vids.length;
+/* はらう速さ（px/ms）と距離で、移るかどうかを決める。動画・PDF・一覧で同じ決め方 */
+const flung = (dx, v, w) => Math.abs(dx) > Math.min(110, w * 0.28) || (Math.abs(dx) > 40 && Math.abs(v) > 0.45 && Math.sign(v) === Math.sign(dx));
 const zoneOf = (e) => {
   const r = stage.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
   return x < 0.35 ? 'left' : x > 0.65 ? 'right' : 'center';
@@ -1171,7 +1240,7 @@ const touch = $('touch');
 touch.addEventListener('pointerdown', (e) => {
   if (!file) return;
   downX = e.clientX; downY = e.clientY; moved = false;
-  isDown = true; pulling = false; pull = 0;
+  isDown = true; pulling = false; pull = 0; swiping = false; swipeX = 0; swipeV = 0; swipeLX = e.clientX; swipeLT = performance.now();
   try { touch.setPointerCapture(e.pointerId); } catch (x) {}
   const zone = zoneOf(e);
   clearTimeout(holdTimer);
@@ -1180,7 +1249,20 @@ touch.addEventListener('pointerdown', (e) => {
 touch.addEventListener('pointermove', (e) => {
   if (!isDown) return;
   const dx = e.clientX - downX, dy = e.clientY - downY;
-  if (!pulling && !holding && dy > 18 && dy > Math.abs(dx) * 1.3) {
+  if (!pulling && !swiping && !holding && Math.abs(dx) > 18 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+    swiping = true;
+    moved = true;
+    clearTimeout(holdTimer);
+    stage.classList.add('moving');
+  }
+  if (swiping) {
+    const now = performance.now();
+    swipeV = (e.clientX - swipeLX) / Math.max(1, now - swipeLT);
+    swipeLX = e.clientX; swipeLT = now; swipeX = dx;
+    stage.style.transform = 'translateX(' + (canGo(dx < 0 ? 1 : -1) ? dx : dx * 0.3) + 'px)';   // 先がないときは重く
+    return;
+  }
+  if (!pulling && !swiping && !holding && dy > 18 && dy > Math.abs(dx) * 1.3) {
     pulling = true;
     moved = true;
     clearTimeout(holdTimer);
@@ -1213,9 +1295,36 @@ const endPull = (commit) => {
   }, 200);
   return true;
 };
-touch.addEventListener('pointercancel', () => { isDown = false; endPull(false); endHold(); });
+const endSwipe = (commit) => {
+  if (!swiping) return false;
+  swiping = false;
+  stage.classList.remove('moving');
+  const w = stage.clientWidth || innerWidth, d = swipeX < 0 ? 1 : -1;
+  const go = commit && !busy && canGo(d) && flung(swipeX, swipeV, w);
+  stage.style.transition = 'transform .18s ease, opacity .18s ease';
+  if (!go) {
+    stage.style.transform = '';
+    setTimeout(() => { stage.style.transition = ''; }, 180);
+    return true;
+  }
+  stage.style.transform = 'translateX(' + Math.round(-d * w) + 'px)';
+  stage.style.opacity = '0';
+  setTimeout(() => {   // 出ていった反対側から、次の動画が入ってくる
+    stage.style.transition = '';
+    stage.style.transform = 'translateX(' + Math.round(d * w * 0.3) + 'px)';
+    playAt(playNode, playIdx + d);
+    void stage.offsetWidth;
+    stage.style.transition = 'transform .2s ease, opacity .2s ease';
+    stage.style.transform = '';
+    stage.style.opacity = '';
+    setTimeout(() => { stage.style.transition = ''; }, 200);
+  }, 180);
+  return true;
+};
+touch.addEventListener('pointercancel', () => { isDown = false; endSwipe(false); endPull(false); endHold(); });
 touch.addEventListener('pointerup', (e) => {
   isDown = false;
+  if (endSwipe(true)) { endHold(); return; }
   if (endPull(true)) { endHold(); return; }
   if (endHold() || moved || !file) return;
   const zone = zoneOf(e), now = performance.now();
