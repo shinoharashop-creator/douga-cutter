@@ -778,7 +778,7 @@ function renderLib(keepY) {
   $('upBtn').disabled = !node.parent;
   const ul = $('libItems');
   ul.textContent = '';
-  tq = [];
+  waitQ.clear();
   let lastEl = null, upEl = null;
   const add = (b, cls) => { const li = document.createElement('li'); li.className = cls; li.appendChild(b); ul.appendChild(li); };
   for (const d of node.dirs) {
@@ -811,10 +811,10 @@ function renderLib(keepY) {
       b._kind = 'tile';
       setPg(b, null);
       add(b, 'tile');
-      const res = thumbCache.get('tile|' + k);
+      const res = thumbCache.get(thumbKey(b));
       if (res) paintTile(b, res); else tio.observe(b);
     } else {
-      const res = thumbCache.get(k), m = marksBy.get(k);
+      const m = marksBy.get(k);
       b.className = 'vitem';
       b.innerHTML = '<span class="ck"></span><canvas class="film"></canvas><span class="cap"><span class="nm"></span>' + (m && m.length ? '<span class="mk">' + SVG_CUT + m.length + '</span>' : '') + (vpath.has(f) ? '<span class="mvtag">移動予定</span>' : '') + '<span class="meta"><span class="du"></span><span class="sz"></span></span></span>';
       b.querySelector('.nm').textContent = titleOf(f);
@@ -822,6 +822,7 @@ function renderLib(keepY) {
       b.setAttribute('aria-label', titleOf(f) + '（' + fmtSize(f.size) + (m && m.length ? '・区間 ' + m.length : '') + '）');
       b._kind = 'video';
       add(b, 'row');
+      const res = thumbCache.get(thumbKey(b));
       if (res) paintFilm(b, res); else tio.observe(b);
     }
     if (k === lastKey) { b.classList.add('last'); lastEl = b; }
@@ -1085,13 +1086,90 @@ function runOps() {
   if (!ok) ltoast('ここからはScriptableを開けませんでした。整理の内容を開いて「内容をコピー」してから、Scriptableで「' + ORG_SCRIPT + '」を実行してください', 7000);
 }
 
-/* 一覧の絵：画面に入ったものだけ、1件ずつ順番に作る。
+/* 一覧の絵
    動画は何コマかを横に並べた帯。PDFは1ページ目と真ん中のページのタイル（横長なら縦に積む）。
-   フォルダは中の各PDFの1ページ目を、行の幅の半分まで並べる */
+   フォルダの帯は、中の動画の1コマとPDFの1ページ目。
+   ・作った絵は端末（IndexedDB）に残し、次に開いたときはそこから出す。ファイル名・大きさ・更新日時が同じなら同じ絵とみなす
+   ・作るのは画面に近いものだけ。画面から離れたものは、戻ってくるまで後回し。いま見えているものから先に作る
+   ・動画とPDFは別々の列で同時に作る */
 const thumbCache = new Map();
-let tq = [], tqBusy = false;
+const waitQ = new Set();
+const TKEY_V = 't1|';
+const thumbKey = (el) => TKEY_V + (el._kind || 'video') + '|' + el._f.name + '|' + el._f.size + '|' + el._f.lastModified;
+const TDB = (() => {
+  let dbp = null;
+  const open = () => dbp || (dbp = new Promise((res) => {
+    try {
+      const rq = indexedDB.open('vc-thumbs', 1);
+      rq.onupgradeneeded = () => { const st = rq.result.createObjectStore('t', { keyPath: 'k' }); st.createIndex('at', 'at'); };
+      rq.onsuccess = () => res(rq.result);
+      rq.onerror = rq.onblocked = () => res(null);
+    } catch (e) { res(null); }
+  }));
+  const req = (rq) => new Promise((res) => { rq.onsuccess = () => res(rq.result); rq.onerror = () => res(null); });
+  let trimmed = false;
+  return {
+    async get(k) {
+      const db = await open();
+      if (!db) return null;
+      try { return (await req(db.transaction('t').objectStore('t').get(k))) || null; } catch (e) { return null; }
+    },
+    async put(rec) {
+      const db = await open();
+      if (!db) return;
+      try { db.transaction('t', 'readwrite').objectStore('t').put(rec); } catch (e) {}
+      if (!trimmed) { trimmed = true; setTimeout(() => this.trim(6000), 20000); }
+    },
+    async trim(max) {   // 多くなりすぎたら、古く作ったものから消す
+      const db = await open();
+      if (!db) return;
+      try {
+        const n = await req(db.transaction('t').objectStore('t').count());
+        let over = (n || 0) - max;
+        if (over <= 0) return;
+        const cur = db.transaction('t', 'readwrite').objectStore('t').index('at').openCursor();
+        cur.onsuccess = () => { const c = cur.result; if (c && over-- > 0) { c.delete(); c.continue(); } };
+      } catch (e) {}
+    },
+  };
+})();
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}
+const fromRec = (r) => ({ img: r.blob ? URL.createObjectURL(r.blob) : null, ar: r.ar || 0, pages: r.pages || 0, dur: r.dur || 0, locked: !!r.locked });
+function keepThumb(k, res) {   // 作った絵：手元に置き、端末にも残す（読めなかったものは残さない。次はまた試す）
+  if (res.blob) {
+    res.img = URL.createObjectURL(res.blob);
+    TDB.put({ k, at: Date.now(), blob: res.blob, ar: res.ar || 0, pages: res.pages || 0, dur: res.dur || 0, locked: false });
+  } else if (res.locked) TDB.put({ k, at: Date.now(), blob: null, ar: 0, pages: 0, dur: 0, locked: true });
+  delete res.blob;
+  thumbCache.set(k, res);
+  return res;
+}
+function paintBy(el, res) {
+  const kind = el._kind || 'video';
+  if (kind === 'tile') paintTile(el, res);
+  else if (kind === 'p1' || kind === 'v1') paintSlot(el, res);
+  else paintFilm(el, res);
+}
+async function probe(el) {   // 画面に近づいたもの：手元か端末に絵があれば、すぐ出す
+  el._probing = true;
+  const k = thumbKey(el);
+  let res = thumbCache.get(k);
+  if (!res) {
+    const rec = await TDB.get(k);
+    if (rec) { res = thumbCache.get(k) || fromRec(rec); thumbCache.set(k, res); }
+  }
+  if (res) { tio.unobserve(el); if (el.isConnected) paintBy(el, res); return; }
+  el._missed = true;
+  if (el._near && el.isConnected) { waitQ.add(el); runThumbQ(); }
+}
 const tio = new IntersectionObserver((ents) => {
-  for (const en of ents) if (en.isIntersecting) { tio.unobserve(en.target); tq.push(en.target); }
+  for (const en of ents) {
+    const el = en.target;
+    el._near = en.isIntersecting;
+    if (!en.isIntersecting) { waitQ.delete(el); continue; }
+    if (!el._probing) probe(el);
+    else if (el._missed) waitQ.add(el);
+  }
   runThumbQ();
 }, { rootMargin: '300px 0px' });
 const setDu = (el, res) => {
@@ -1112,10 +1190,11 @@ function fitCanvas(cv) {
   cv.height = Math.max(1, Math.round(cv.clientHeight * dpr));
   return dpr;
 }
-const toBlobURL = (cv, q) => new Promise((r) => cv.toBlob((bl) => r(bl ? URL.createObjectURL(bl) : null), 'image/jpeg', q || 0.78));
 const newCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const dropCanvas = (c) => { c.width = c.height = 0; };   // iPhoneのSafariは、こうしないと絵の分のメモリをなかなか返さない
-const thumbDpr = () => Math.min(3, window.devicePixelRatio || 1);
+const thumbDpr = () => Math.min(2, window.devicePixelRatio || 1);   // 一覧の絵は2倍まで。作るのも速く、残す量も少ない
+const toBlob = (cv, q) => new Promise((r) => cv.toBlob((bl) => r(bl || null), 'image/jpeg', q || 0.78));
+const thumbSeek = (tv, t, fast) => { if (fast && typeof tv.fastSeek === 'function') tv.fastSeek(t); else tv.currentTime = t; };   // fast：近くのキーフレームへ（速い）
 function drawImg(cv, src) {
   const im = new Image();
   im.onload = () => { fitCanvas(cv); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); };
@@ -1155,7 +1234,7 @@ function fillStrip(row) {
     sp.className = 'th';
     sp._f = f;
     sp._kind = slotKind(f);
-    const res = thumbCache.get(sp._kind + '|' + keyOf(f));
+    const res = thumbCache.get(thumbKey(sp));
     sp.style.width = Math.round(STRIP_H * ((res && res.ar) || (sp._kind === 'p1' ? 0.707 : 16 / 9))) + 'px';
     if (res) paintSlot(sp, res); else tio.observe(sp);
     frag.appendChild(sp);
@@ -1196,14 +1275,14 @@ async function videoFilm(el, tv) {
         const cw = W / n;
         let drawn = 0;
         for (let i = 0; i < n; i++) {
-          tv.currentTime = Math.min(res.dur - 0.05, (i + 0.5) * res.dur / n);
+          thumbSeek(tv, Math.min(res.dur - 0.05, (i + 0.5) * res.dur / n), res.dur >= 10);
           if (!(await once(tv, 'seeked', 5000))) continue;
           const sc = Math.max(cw / vw, H / vh), sw = cw / sc, sh = H / sc;
           ctx.drawImage(tv, (vw - sw) / 2, (vh - sh) / 2, sw, sh, Math.round(i * cw), 0, Math.ceil(cw), H);
           if (i) { ctx.fillStyle = '#000'; ctx.fillRect(Math.round(i * cw), 0, Math.max(1, Math.round(dpr)), H); }
           drawn++;
         }
-        if (drawn) res.img = await toBlobURL(cv);
+        if (drawn) res.blob = await toBlob(cv);
       }
     }
   } catch (e) {}
@@ -1224,11 +1303,11 @@ async function frameOne(f, tv) {
       const vw = tv.videoWidth, vh = tv.videoHeight, d = Number.isFinite(tv.duration) ? tv.duration : 0;
       if (vw && vh) {
         res.ar = vw / vh;
-        if (d > 0) { tv.currentTime = Math.min(d * 0.1, Math.max(0, d - 0.05)); await once(tv, 'seeked', 5000); }
+        if (d > 0) { thumbSeek(tv, Math.min(d * 0.1, Math.max(0, d - 0.05)), d >= 10); await once(tv, 'seeked', 5000); }
         const H = Math.round(STRIP_H * thumbDpr()), W = Math.max(1, Math.round(H * res.ar));
         const cv = newCanvas(W, H);
         cv.getContext('2d').drawImage(tv, 0, 0, W, H);
-        res.img = await toBlobURL(cv, 0.8);
+        res.blob = await toBlob(cv, 0.8);
         dropCanvas(cv);
       }
     }
@@ -1303,7 +1382,7 @@ async function pdfTile(el) {
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, W, H);
     for (let i = 0; i < pages.length; i++) await paintPage(pages[i], ctx, ...boxes[i], true);
-    res.img = await toBlobURL(cv, 0.82);
+    res.blob = await toBlob(cv, 0.82);
     dropCanvas(cv);
   } catch (e) { res.locked = !!e && e.name === 'PasswordException'; }
   if (task) task.destroy();
@@ -1321,49 +1400,62 @@ async function pageOne(f) {
     const H = Math.round(STRIP_H * thumbDpr()), W = Math.max(1, Math.round(H * res.ar));
     const cv = newCanvas(W, H);
     await paintPage(page, cv.getContext('2d'), 0, 0, W, H);
-    res.img = await toBlobURL(cv, 0.82);
+    res.blob = await toBlob(cv, 0.82);
     dropCanvas(cv);
   } catch (e) {}
   if (task) task.destroy();
   return res;
 }
 
-async function runThumbQ() {
-  if (tqBusy) return;
-  tqBusy = true;
-  const tv = document.createElement('video');
-  tv.muted = true;
-  tv.playsInline = true;
-  tv.preload = 'auto';
+const laneOf = (el) => (el._kind === 'tile' || el._kind === 'p1' ? 'p' : 'v');
+const laneBusy = { v: false, p: false };
+function nextFor(lane) {   // いま画面に見えているものを上から。なければ画面にいちばん近いもの
+  let best = null, bk = Infinity;
+  const vh = innerHeight;
+  for (const el of waitQ) {
+    if (!el.isConnected) { waitQ.delete(el); continue; }
+    if (laneOf(el) !== lane) continue;
+    const r = el.getBoundingClientRect();
+    const off = r.bottom < 0 ? -r.bottom : r.top > vh ? r.top - vh : 0;
+    const key = (off ? 1e6 + off : 0) + Math.max(0, r.top) + Math.max(0, r.left) / 1000;
+    if (key < bk) { bk = key; best = el; }
+  }
+  return best;
+}
+async function runLane(lane) {
+  if (laneBusy[lane]) return;
+  laneBusy[lane] = true;
+  let tv = null;
   try {
-    while (tq.length && mode === 'lib') {
-      const el = tq.shift();
-      if (!el.isConnected) continue;
-      const kind = el._kind || 'video';
-      if (!el._f) continue;
-      if (kind === 'p1' || kind === 'v1') {   // フォルダの帯の1枚
-        const k = kind + '|' + keyOf(el._f);
-        let res = thumbCache.get(k);
-        if (!res) { res = kind === 'p1' ? await pageOne(el._f) : await frameOne(el._f, tv); thumbCache.set(k, res); }
-        paintSlot(el, res);
-        continue;
-      }
-      const k = (kind === 'tile' ? 'tile|' : '') + keyOf(el._f);
+    let el;
+    while (mode === 'lib' && (el = nextFor(lane))) {
+      waitQ.delete(el);
+      const k = thumbKey(el), kind = el._kind || 'video';
       let res = thumbCache.get(k);
       if (!res) {
-        res = kind === 'tile' ? await pdfTile(el) : await videoFilm(el, tv);
-        thumbCache.set(k, res);
+        if (lane === 'v' && !tv) {
+          tv = document.createElement('video');
+          tv.muted = true;
+          tv.playsInline = true;
+          tv.preload = 'auto';
+        }
+        const made = kind === 'tile' ? await pdfTile(el) : kind === 'p1' ? await pageOne(el._f)
+          : kind === 'v1' ? await frameOne(el._f, tv) : await videoFilm(el, tv);
+        res = thumbCache.get(k) || keepThumb(k, made);
       }
-      if (kind === 'tile') paintTile(el, res); else paintFilm(el, res);
+      tio.unobserve(el);
+      if (el.isConnected) paintBy(el, res);
     }
   } finally {
-    tqBusy = false;
+    laneBusy[lane] = false;
   }
 }
-function resetThumbs() {
+function runThumbQ() { runLane('v'); runLane('p'); }
+function resetThumbs() {   // 別のフォルダを開いたとき：手元の絵が多すぎたら手放す（端末には残っている）
+  waitQ.clear();
+  if (thumbCache.size < 1200) return;
   for (const r of thumbCache.values()) if (r.img) URL.revokeObjectURL(r.img);
   thumbCache.clear();
-  tq = [];
 }
 
 /* PDFを開く・閉じる（PDFビューアー部品の画面が上に重なる） */
