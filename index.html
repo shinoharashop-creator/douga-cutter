@@ -18,7 +18,7 @@
    IDEA: 暗い映写室。動画が主役で、操作は親指の下に控える
    PICTURE: 黒地に浮かぶ動画と、コマを並べたフィルムの帯
    COLOUR and TYPE: 黒地に白、残す区間は青い光、切れ目は朱。端末の標準書体
-   LAYOUT: 一覧はコマの帯と題名を詰めて積む。再生は上に題名、中央に動画、下に操作。編集ボタンで編集の道具が現れる */
+   LAYOUT: 一覧はコマの帯と題名を詰めて積み、PDFは2ページのタイルで格子に並べる。再生は上に題名、中央に動画、下に操作。編集ボタンで編集の道具が現れる */
 :root{color-scheme:dark;--bg:#000;--ink:#f1f3f6;--mute:#8b93a0;--line:#23272e;--card:#111318;--card2:#1c2027;--keep:#4ea3ff;--keep-ink:#00162b;--cut:#ff5f69}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -75,12 +75,30 @@ svg{display:block}
 </section>
 
 <style>
-.items{list-style:none;margin:0;padding:0 6px calc(28px + env(safe-area-inset-bottom));display:grid;gap:6px}
+.items{list-style:none;margin:0;padding:0 6px calc(28px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;align-items:start}
+.items>.row{grid-column:1/-1}
 .ditem{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:0 6px 0 10px;border:0;border-radius:10px;background:var(--card);color:var(--ink);text-align:left;cursor:pointer}
 .ditem .ic{color:var(--keep)}
 .ditem .nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ditem .ct{color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
 .ditem .chev{width:18px;height:18px;color:#59606b}
+.ditem.withstrip{padding:5px 6px 5px 5px}
+.fstrip{flex:none;display:flex;gap:3px;width:50%;height:84px;overflow:hidden}
+.fstrip.more{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent)}
+.fstrip img{flex:none;display:block;height:84px;border-radius:4px;object-fit:contain}
+.dtx{flex:1;display:flex;flex-direction:column;justify-content:center;gap:3px}
+.dn{display:flex;align-items:center;gap:6px}
+.dn .ic{flex:none;width:20px;height:20px}
+.withstrip .nm{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.3;overflow-wrap:anywhere}
+.pitem{display:block;width:100%;padding:0;border:0;background:none;color:var(--ink);text-align:left;cursor:pointer}
+.pth{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:1.414;border-radius:6px;background:#14171c;overflow:hidden}
+.pth img{position:absolute;inset:0;display:block;width:100%;height:100%}
+.pth .doc,.pth .lk{width:34px;height:34px;color:#3b414b}
+.pth img~.doc{display:none}
+.pth .pg{position:absolute;right:4px;bottom:4px;padding:0 6px;border-radius:6px;background:rgba(0,0,0,.72);color:#fff;font-size:11px;line-height:1.6;font-variant-numeric:tabular-nums}
+.pitem.last .pth{box-shadow:0 0 0 2px var(--keep)}
+.pcap{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;padding:3px 2px 0;font-size:13px;line-height:1.3;overflow-wrap:anywhere}
+.pitem:focus-visible{outline:2px solid var(--keep);outline-offset:2px}
 .vitem{display:block;width:100%;padding:0;border:0;background:none;color:var(--ink);text-align:left;cursor:pointer}
 .film{display:block;width:100%;height:62px;border-radius:6px;background:#14171c}
 .vitem.last .film{box-shadow:0 0 0 2px var(--keep)}
@@ -89,11 +107,6 @@ svg{display:block}
 .cap .du{color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
 .cap .mk{display:inline-flex;align-items:center;gap:2px;color:var(--keep);font-size:12px;font-weight:700}
 .cap .mk .ic{width:15px;height:15px}
-.cap .doc{flex:none;width:16px;height:16px;color:var(--mute)}
-.ditem.withcov{min-height:62px}
-.cov{position:relative;flex:none;width:40px;height:52px}
-.cov canvas{display:block;width:40px;height:52px;border-radius:4px;background:#14171c}
-.cov .ic{position:absolute;right:-6px;bottom:-5px;width:19px;height:19px;padding:2px;border-radius:6px;background:#000;color:var(--keep)}
 body.m-pdf{overflow:hidden}
 </style>
 <section id="lib" hidden><ul class="items" id="libItems"></ul></section>
@@ -594,7 +607,7 @@ const isPdf = (f) => (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) &&
 function buildLib(files, fromDir) {
   const media = files.filter((f) => isVideo(f) || isPdf(f));
   if (!media.length) return null;
-  const mk = (name, parent) => ({ name, parent, dirs: [], vids: [], pdfs: [], items: [], n: 0, np: 0, cover: undefined });
+  const mk = (name, parent) => ({ name, parent, dirs: [], vids: [], pdfs: [], items: [], n: 0, np: 0, strip: null });
   let root = mk('', null);
   for (const f of media) {
     const parts = relOf(f).split('/');
@@ -613,7 +626,7 @@ function buildLib(files, fromDir) {
     d.dirs.sort(byName);
     d.vids.sort(byName);
     d.pdfs.sort(byName);
-    d.items = d.vids.map((f) => ({ f, pdf: false })).concat(d.pdfs.map((f) => ({ f, pdf: true }))).sort((x, y) => byName(x.f, y.f));
+    d.items = d.vids.map((f) => ({ f, pdf: false })).concat(d.pdfs.map((f) => ({ f, pdf: true })));   // 動画の行のあとにPDFのタイル
     d.n = d.vids.length;
     d.np = d.pdfs.length;
     for (const c of d.dirs) { fin(c); d.n += c.n; d.np += c.np; }
@@ -621,19 +634,25 @@ function buildLib(files, fromDir) {
   fin(root);
   return { root, count: media.length, list: fromDir || media.length > 1 };
 }
-/* フォルダの表紙：そのフォルダの最初のPDF（名前順）。なければサブフォルダの中の最初のPDF */
-function coverOf(d) {
-  if (d.cover === undefined) {
-    d.cover = d.pdfs[0] || null;
-    for (const c of d.dirs) { if (d.cover) break; d.cover = coverOf(c); }
+/* フォルダの帯に並べるPDF：そのフォルダのPDF（名前順）のあと、サブフォルダのPDFを1つずつ順番に */
+const STRIP_MAX = 12;
+function stripOf(d) {
+  if (!d.strip) {
+    const out = d.pdfs.slice(0, STRIP_MAX);
+    const kids = d.dirs.map(stripOf).filter((l) => l.length);
+    for (let i = 0; out.length < STRIP_MAX && kids.some((l) => l.length > i); i++) {
+      for (const l of kids) if (l.length > i && out.length < STRIP_MAX) out.push(l[i]);
+    }
+    d.strip = out;
   }
-  return d.cover;
+  return d.strip;
 }
 const countText = (d) => [d.n ? d.n + '本' : '', d.np ? 'PDF ' + d.np : ''].filter(Boolean).join('・');
 
 const SVG_FOLDER = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.2h8.5A1.5 1.5 0 0 1 21 9.7v7.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>';
 const SVG_CHEV = '<svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg>';
 const SVG_CUT = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.5" cy="7" r="2.6"/><circle cx="6.5" cy="17" r="2.6"/><path d="M8.8 8.5 19.5 17M8.8 15.5 19.5 7"/></svg>';
+const SVG_LOCK = '<svg class="ic lk" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>';
 const SVG_DOC = '<svg class="ic doc" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l4.5 4.5v11A1.5 1.5 0 0 1 17 20.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5z"/><path d="M14 3.5V8h4.5"/></svg>';
 
 function showLib(node) {
@@ -668,46 +687,60 @@ function renderLib() {
   ul.textContent = '';
   tq = [];
   let lastEl = null;
-  const add = (b) => { const li = document.createElement('li'); li.appendChild(b); ul.appendChild(li); };
+  const strips = [];
+  const add = (b, cls) => { const li = document.createElement('li'); li.className = cls; li.appendChild(b); ul.appendChild(li); };
   for (const d of node.dirs) {
-    const cov = coverOf(d);
+    const n = stripOf(d).length;
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'ditem' + (cov ? ' withcov' : '');
-    b.innerHTML = (cov ? '<span class="cov"><canvas></canvas>' + SVG_FOLDER + '</span>' : SVG_FOLDER) + '<span class="nm"></span><span class="ct"></span>' + SVG_CHEV;
+    b.className = 'ditem' + (n ? ' withstrip' : '');
+    b.innerHTML = n
+      ? '<span class="fstrip" aria-hidden="true"></span><span class="dtx"><span class="dn">' + SVG_FOLDER + '<span class="nm"></span></span><span class="ct"></span></span>' + SVG_CHEV
+      : SVG_FOLDER + '<span class="nm"></span><span class="ct"></span>' + SVG_CHEV;
     b.querySelector('.nm').textContent = d.name;
     b.querySelector('.ct').textContent = countText(d);
     b.addEventListener('click', () => showLib(d));
-    add(b);
-    if (cov) {
-      b._f = cov;
-      b._kind = 'cover';
-      const res = thumbCache.get('cover|' + keyOf(cov));
-      if (res) paintCover(b, res); else tio.observe(b);
-    }
+    add(b, 'row');
+    if (n) { b._d = d; b._kind = 'fold'; strips.push(b); }
   }
   for (const it of node.items) {
-    const f = it.f, k = keyOf(f), res = thumbCache.get(k), m = it.pdf ? null : marksBy.get(k);
+    const f = it.f, k = keyOf(f);
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'vitem' + (it.pdf ? ' pdf' : '');
-    b.innerHTML = '<canvas class="film"></canvas><span class="cap">' + (it.pdf ? SVG_DOC : '') + '<span class="nm"></span>' + (m && m.length ? '<span class="mk">' + SVG_CUT + m.length + '</span>' : '') + '<span class="du"></span></span>';
-    b.querySelector('.nm').textContent = titleOf(f);
-    b.setAttribute('aria-label', titleOf(f) + (it.pdf ? '（PDF）' : '') + (m && m.length ? '（区間 ' + m.length + '）' : ''));
     b._f = f;
-    b._kind = it.pdf ? 'pdf' : 'video';
-    if (it.pdf) b.querySelector('.du').textContent = fmtSize(f.size);
-    add(b);
-    if (res) paintFilm(b, res); else tio.observe(b);
+    if (it.pdf) {
+      b.className = 'pitem';
+      b.innerHTML = '<span class="pth">' + SVG_DOC + '<span class="pg" hidden></span></span><span class="pcap"></span>';
+      b.querySelector('.pcap').textContent = titleOf(f);
+      b.setAttribute('aria-label', titleOf(f) + '（PDF）');
+      b._kind = 'tile';
+      add(b, 'tile');
+      const res = thumbCache.get('tile|' + k);
+      if (res) paintTile(b, res); else tio.observe(b);
+    } else {
+      const res = thumbCache.get(k), m = marksBy.get(k);
+      b.className = 'vitem';
+      b.innerHTML = '<canvas class="film"></canvas><span class="cap"><span class="nm"></span>' + (m && m.length ? '<span class="mk">' + SVG_CUT + m.length + '</span>' : '') + '<span class="du"></span></span>';
+      b.querySelector('.nm').textContent = titleOf(f);
+      b.setAttribute('aria-label', titleOf(f) + (m && m.length ? '（区間 ' + m.length + '）' : ''));
+      b._kind = 'video';
+      add(b, 'row');
+      if (res) paintFilm(b, res); else tio.observe(b);
+    }
     if (k === lastKey) { b.classList.add('last'); lastEl = b; }
     b.addEventListener('click', () => { if (it.pdf) openPdf(f); else playAt(node, node.vids.indexOf(f)); });
+  }
+  if (strips.length) {   // 帯の幅は行の半分まで。行はどれも同じ幅なので、測るのは1回だけ
+    const max = stripMaxOf(strips[0]);
+    for (const b of strips) if (stripStep(b, max)) tio.observe(b);
   }
   if (lastEl) lastEl.scrollIntoView({ block: 'center' });
   else window.scrollTo(0, 0);
 }
 
-/* 一覧の絵：画面に入った行だけ、1件ずつ順番に作る。
-   動画は何コマか、PDFは先頭のページを何枚か横に並べる。フォルダは表紙のPDFの1ページ目 */
+/* 一覧の絵：画面に入ったものだけ、1件ずつ順番に作る。
+   動画は何コマかを横に並べた帯。PDFは1ページ目と真ん中のページのタイル（横長なら縦に積む）。
+   フォルダは中の各PDFの1ページ目を、行の幅の半分まで並べる */
 const thumbCache = new Map();
 let tq = [], tqBusy = false;
 const tio = new IntersectionObserver((ents) => {
@@ -716,9 +749,14 @@ const tio = new IntersectionObserver((ents) => {
 }, { rootMargin: '300px 0px' });
 const setDu = (el, res) => {
   const du = el.querySelector('.du');
-  if (!du) return;
-  if (res.pages) du.textContent = res.pages + 'ページ';
-  else if (res.dur) du.textContent = clock(res.dur, true);
+  if (du && res.dur) du.textContent = clock(res.dur, true);
+};
+const setPg = (el, res) => {
+  const pg = el.querySelector('.pg');
+  if (!pg || !res.pages) return;
+  pg.textContent = res.pages + 'ページ';
+  pg.hidden = false;
+  el.setAttribute('aria-label', titleOf(el._f) + '（PDF・' + res.pages + 'ページ）');
 };
 function fitCanvas(cv) {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -726,7 +764,10 @@ function fitCanvas(cv) {
   cv.height = Math.max(1, Math.round(cv.clientHeight * dpr));
   return dpr;
 }
-const toBlobURL = (cv) => new Promise((r) => cv.toBlob((bl) => r(bl ? URL.createObjectURL(bl) : null), 'image/jpeg', 0.78));
+const toBlobURL = (cv, q) => new Promise((r) => cv.toBlob((bl) => r(bl ? URL.createObjectURL(bl) : null), 'image/jpeg', q || 0.78));
+const newCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const dropCanvas = (c) => { c.width = c.height = 0; };   // iPhoneのSafariは、こうしないと絵の分のメモリをなかなか返さない
+const thumbDpr = () => Math.min(3, window.devicePixelRatio || 1);
 function drawImg(cv, src) {
   const im = new Image();
   im.onload = () => { fitCanvas(cv); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); };
@@ -736,7 +777,67 @@ function paintFilm(el, res) {
   setDu(el, res);
   if (res.img) drawImg(el.querySelector('canvas'), res.img);
 }
-function paintCover(el, res) { if (res.img) drawImg(el.querySelector('.cov canvas'), res.img); }
+function paintTile(el, res) {
+  setPg(el, res);
+  const box = el.querySelector('.pth');
+  if (!res.img) {   // 読めないPDF。パスワード付きなら鍵の印に
+    const d = box.querySelector('.doc');
+    if (res.locked && d) { d.outerHTML = SVG_LOCK; el.setAttribute('aria-label', titleOf(el._f) + '（PDF・パスワード付き）'); }
+    return;
+  }
+  box.style.aspectRatio = String(res.ar);
+  let im = box.querySelector('img');
+  if (!im) { im = new Image(); im.alt = ''; box.prepend(im); }
+  im.src = res.img;
+}
+
+/* フォルダの帯：各PDFの1ページ目を左から、行の半分の幅まで並べる。端で切れる1枚は、続きがあるしるしにぼかす。
+   作ってあるものは今すぐ並べ、まだのPDFに来たらそれを返す（その先は順番待ちの列で作る） */
+const STRIP_H = 84, STRIP_GAP = 3;
+function stripMaxOf(el) {
+  const cs = getComputedStyle(el);
+  return Math.max(STRIP_H, (el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) / 2);
+}
+function stripStep(el, max) {
+  if (!el._st) el._st = { i: 0, n: 0, used: 0, max: max || stripMaxOf(el), done: false };
+  const st = el._st, list = stripOf(el._d), box = el.querySelector('.fstrip');
+  while (!st.done && st.i < list.length) {
+    const x = st.n ? st.used + STRIP_GAP : 0, room = st.max - x;
+    if (room < 16) break;   // 端まで来た
+    const res = thumbCache.get('p1|' + keyOf(list[st.i]));
+    if (!res) return list[st.i];
+    st.i++;
+    if (!res.img) continue;   // 読めなかったPDFは飛ばす
+    const w = Math.min(st.max, Math.round(STRIP_H * res.ar));
+    const im = new Image();
+    im.alt = '';
+    im.style.width = w + 'px';
+    im.src = res.img;
+    box.appendChild(im);
+    st.used = x + w;
+    st.n++;
+    if (w > room) { box.classList.add('more'); break; }
+  }
+  st.done = true;
+  return null;
+}
+let rsT = 0;
+addEventListener('resize', () => {   // 画面を回したら、帯を新しい幅で並べ直す
+  clearTimeout(rsT);
+  rsT = setTimeout(() => {
+    if (mode !== 'lib') return;
+    const els = [...document.querySelectorAll('#libItems .ditem.withstrip')];
+    if (!els.length) return;
+    const max = stripMaxOf(els[0]);
+    for (const el of els) {
+      if (el._st && Math.abs(el._st.max - max) < 1) continue;
+      el._st = null;
+      el.querySelector('.fstrip').textContent = '';
+      el.querySelector('.fstrip').classList.remove('more');
+      if (stripStep(el, max)) tio.observe(el);
+    }
+  }, 250);
+});
 
 async function videoFilm(el, tv) {
   const res = { img: null, dur: 0 };
@@ -794,8 +895,8 @@ async function openPdfDoc(f) {
   try { return { task, doc: await task.promise }; } catch (e) { task.destroy(); throw e; }
 }
 const pageCv = document.createElement('canvas');
-async function drawPage(doc, no, ctx, x, y, w, h) {   // the page, as large as fits in w×h, centred there
-  const page = await doc.getPage(no);
+const aspectOf = (page) => { const v = page.getViewport({ scale: 1 }); return v.width / v.height; };
+async function paintPage(page, ctx, x, y, w, h) {   // そのページを w×h に収まる大きさで、真ん中に描く
   const v1 = page.getViewport({ scale: 1 });
   const vp = page.getViewport({ scale: Math.min(w / v1.width, h / v1.height) });
   pageCv.width = Math.max(1, Math.round(vp.width));
@@ -803,41 +904,59 @@ async function drawPage(doc, no, ctx, x, y, w, h) {   // the page, as large as f
   await page.render({ canvas: pageCv, viewport: vp, background: '#fff' }).promise;
   ctx.drawImage(pageCv, Math.round(x + (w - pageCv.width) / 2), Math.round(y + (h - pageCv.height) / 2));
   page.cleanup();
-  return v1.width / v1.height;
 }
-async function pdfFilm(el) {
-  const res = { img: null, pages: 0 };
-  const cv = el.querySelector('canvas');
-  const dpr = fitCanvas(cv), W = cv.width, H = cv.height;
-  const ctx = cv.getContext('2d');
+/* PDFのタイル：1ページ目と真ん中のページ。縦長は横に2枚、横長（1ページ目が横長）は縦に2枚積む */
+async function pdfTile(el) {
+  const res = { img: null, ar: 0, pages: 0 };
+  const dpr = thumbDpr();
+  const W = Math.max(60, Math.round((el.querySelector('.pth').clientWidth || 170) * dpr));
+  const gap = Math.max(2, Math.round(3 * dpr));
   let task = null;
   try {
     const o = await openPdfDoc(el._f);
     task = o.task;
-    res.pages = o.doc.numPages;
-    setDu(el, res);
-    const pad = Math.round(3 * dpr), first = await o.doc.getPage(1), v1 = first.getViewport({ scale: 1 });
-    const n = Math.max(1, Math.min(8, res.pages, Math.round(W / ((H - pad * 2) * v1.width / v1.height + pad * 2)) || 1));
-    const cw = W / n;
-    for (let i = 0; i < n; i++) {
-      if (!el.isConnected && i) break;
-      await drawPage(o.doc, i + 1, ctx, i * cw + pad, pad, cw - pad * 2, H - pad * 2);
+    const n = res.pages = o.doc.numPages;
+    setPg(el, res);
+    const pages = [await o.doc.getPage(1)];
+    if (n >= 2) pages.push(await o.doc.getPage(Math.floor(n / 2) + 1));
+    const ars = pages.map(aspectOf);
+    let H, boxes;
+    if (ars[0] > 1.02) {   // 横長：幅いっぱいで縦に積む（縦長のページが混じったら、正方形の枠に収める）
+      const hs = ars.map((a) => Math.round(W / Math.max(1, a)));
+      H = hs.reduce((s, h) => s + h, 0) + gap * (hs.length - 1);
+      let y = 0;
+      boxes = hs.map((h) => { const b = [0, y, W, h]; y += h + gap; return b; });
+    } else {   // 縦長：同じ高さで横に並べる。1ページだけなら、2ページ分の高さで真ん中に
+      const as = ars.map((a) => Math.min(1, a));
+      H = Math.round((W - gap) / (as.length > 1 ? as[0] + as[1] : as[0] * 2));
+      const w0 = Math.round(as[0] * H);
+      boxes = as.length > 1 ? [[0, 0, w0, H], [w0 + gap, 0, W - w0 - gap, H]] : [[0, 0, W, H]];
     }
-    res.img = await toBlobURL(cv);
-  } catch (e) {}
+    const cv = newCanvas(W, H), ctx = cv.getContext('2d');
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < pages.length; i++) await paintPage(pages[i], ctx, ...boxes[i]);
+    res.ar = W / H;
+    res.img = await toBlobURL(cv, 0.82);
+    dropCanvas(cv);
+  } catch (e) { res.locked = !!e && e.name === 'PasswordException'; }
   if (task) task.destroy();
   return res;
 }
-async function pdfCover(el) {
-  const res = { img: null };
-  const cv = el.querySelector('.cov canvas');
-  fitCanvas(cv);
+/* フォルダの帯の1枚：そのPDFの1ページ目 */
+async function pageOne(f) {
+  const res = { img: null, ar: 0 };
   let task = null;
   try {
-    const o = await openPdfDoc(el._f);
+    const o = await openPdfDoc(f);
     task = o.task;
-    await drawPage(o.doc, 1, cv.getContext('2d'), 0, 0, cv.width, cv.height);
-    res.img = await toBlobURL(cv);
+    const page = await o.doc.getPage(1);
+    res.ar = aspectOf(page);
+    const H = Math.round(STRIP_H * thumbDpr()), W = Math.max(1, Math.round(H * res.ar));
+    const cv = newCanvas(W, H);
+    await paintPage(page, cv.getContext('2d'), 0, 0, W, H);
+    res.img = await toBlobURL(cv, 0.82);
+    dropCanvas(cv);
   } catch (e) {}
   if (task) task.destroy();
   return res;
@@ -853,15 +972,21 @@ async function runThumbQ() {
   try {
     while (tq.length && mode === 'lib') {
       const el = tq.shift();
-      if (!el.isConnected || !el._f) continue;
+      if (!el.isConnected) continue;
       const kind = el._kind || 'video';
-      const k = (kind === 'cover' ? 'cover|' : '') + keyOf(el._f);
+      if (kind === 'fold') {
+        let f;
+        while (el.isConnected && mode === 'lib' && (f = stripStep(el))) thumbCache.set('p1|' + keyOf(f), await pageOne(f));
+        continue;
+      }
+      if (!el._f) continue;
+      const k = (kind === 'tile' ? 'tile|' : '') + keyOf(el._f);
       let res = thumbCache.get(k);
       if (!res) {
-        res = kind === 'video' ? await videoFilm(el, tv) : kind === 'pdf' ? await pdfFilm(el) : await pdfCover(el);
+        res = kind === 'tile' ? await pdfTile(el) : await videoFilm(el, tv);
         thumbCache.set(k, res);
       }
-      if (kind === 'cover') paintCover(el, res); else paintFilm(el, res);
+      if (kind === 'tile') paintTile(el, res); else paintFilm(el, res);
     }
   } finally {
     tqBusy = false;
