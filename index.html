@@ -44,6 +44,8 @@ svg{display:block}
 
 <style>
 .bar{display:flex;align-items:center;gap:2px;min-height:50px;padding:3px 6px}
+#barLib{position:sticky;top:0;z-index:20;padding-top:max(3px,env(safe-area-inset-top));background:rgba(0,0,0,.94);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);transition:box-shadow .15s}
+#barLib.scrolled{box-shadow:0 1px 0 var(--line)}
 .bar h1{flex:1;margin:0 8px;font-size:17px;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .path{flex:1;display:flex;align-items:center;overflow-x:auto;white-space:nowrap;scrollbar-width:none;font-size:15px}
 .path::-webkit-scrollbar{display:none}
@@ -114,6 +116,7 @@ svg{display:block}
 .meta .du:not(:empty)+.sz::before{content:'・'}
 #laterBtn:not([hidden])+#exportBtn{margin-top:8px}
 .xstat{margin:2px 2px 6px;font-size:14px;color:var(--ink)}
+.owarn{margin:2px 2px 10px;padding:9px 11px;border-radius:10px;background:#2a2112;color:#ffd38a;font-size:13.5px;line-height:1.5}
 .pbar{height:6px;margin:0 2px 8px;border-radius:3px;background:#262a31;overflow:hidden}
 .pbar i{display:block;width:0;height:100%;border-radius:3px;background:var(--keep);transition:width .25s}
 .pbar.busy i{width:35%;transition:none;animation:pbusy 1.1s ease-in-out infinite}
@@ -342,6 +345,7 @@ const vpath = new Map(), gone = new Set(), sel = new Set();
 const cuts = new Map(), pdel = new Map();   // あとで書き出す：動画は残す区間、PDFは削除するページ
 let exported = null;                         // まとめて書き出したもの（保存先で探す名前）
 let strays = new Set();                      // 書き出しの一時ファイルの残り（次の実行で片付ける）
+let handedAt = 0;                            // Scriptableに渡したのに、開き直しても元のままだった書き出し（渡した時刻）
 let allFiles = [], libFromDir = false, rootName = '', organizing = false, selNode = null, sentOps = '';
 const marksBy = new Map();
 
@@ -950,6 +954,15 @@ function restoreOps() {
   if (exported && !(Array.isArray(exported.items) && (cuts.size || pdel.size) && exportedOK())) {
     if (Array.isArray(exported.items)) tmpRemember(exported.items.map((x) => x.name).concat(exported.manifest ? [exported.manifest] : []));
     exported = null;
+  } else if (exported) {
+    /* 渡したのに元のファイルがそのまま。書き出したファイルがこのフォルダに保存されていれば「仕上げ」で使えるので残す。
+       なければ（共有シートで Scriptable に直接渡した）、もう一度書き出して渡すしかないので、渡したことは忘れて知らせる */
+    const here = new Set(allFiles.map((f) => f.name.normalize('NFC')));
+    if (!exported.items.every((x) => here.has(String(x.name).normalize('NFC')))) {
+      handedAt = exported.at || Date.now();
+      tmpRemember(exported.items.map((x) => x.name).concat(exported.manifest ? [exported.manifest] : []));
+      exported = null;
+    }
   }
   saveOps();
 }
@@ -1039,7 +1052,8 @@ function updateOrgUI() {
     const nt = ops.filter((o) => o.op === 'tmp').length, nx = ops.length - nd - nm - nt;
     const sent = sentOps === JSON.stringify(ops);
     $('pendT').textContent = sent ? 'Scriptableで終わったら、フォルダを開き直してください'
-      : '整理 ' + ops.length + '件（' + [nx ? '書き出し ' + nx : '', nd ? '削除 ' + nd : '', nm ? '移動 ' + nm : '', nt ? '片付け ' + nt : ''].filter(Boolean).join('・') + '）';
+      : '整理 ' + ops.length + '件（' + [nx ? '書き出し ' + nx : '', nd ? '削除 ' + nd : '', nm ? '移動 ' + nm : '', nt ? '片付け ' + nt : ''].filter(Boolean).join('・') + '）'
+        + (handedAt && nx ? '・置き換え未完了' : '');
     $('pendRun').hidden = sent;
     $('pendReopen').hidden = !sent;
   }
@@ -1150,6 +1164,13 @@ function openPendSheet() {
   const ops = opsList();
   if (!ops.length) { sheetClose(); return; }
   const box = sheetOpen('整理の内容（' + ops.length + '件）');
+  if (handedAt && ops.some((o) => o.op === 'cut' || o.op === 'pages')) {
+    const n = document.createElement('p');
+    n.className = 'owarn';
+    const t = new Date(handedAt);
+    n.textContent = t.getHours() + ':' + String(t.getMinutes()).padStart(2, '0') + 'にScriptableへ渡した書き出しが、開き直しても元のファイルのままでした。Scriptableの最後のメッセージ（「場所」と、できなかった理由）を確かめてから、もう一度「実行」してください。';
+    box.appendChild(n);
+  }
   for (const o of ops) {
     const r = document.createElement('div');
     r.className = 'oprow ' + o.op;
@@ -1807,7 +1828,7 @@ function useFiles(files, fromDir) {
   if (busy) return;
   sheetClose();
   vpath.clear(); gone.clear(); sel.clear(); cuts.clear(); pdel.clear(); strays = new Set();
-  organizing = false; sentOps = ''; selNode = null; exported = null;
+  organizing = false; sentOps = ''; selNode = null; exported = null; handedAt = 0;
   allFiles = files;
   libFromDir = !!fromDir;
   rootName = fromDir && files.length ? origOf(files[0]).split('/')[0] : '';
@@ -1819,6 +1840,7 @@ function useFiles(files, fromDir) {
     }
     strays = new Set(findStrays());   // 前の書き出しの一時ファイル：一覧に出さず、片付けの予定に
     if (strays.size) saveOps();
+    if (handedAt) setTimeout(() => ltoast('Scriptableに渡した書き出しが、まだ置き換わっていません。Scriptableの最後のメッセージを確かめて、もう一度「実行」してください', 8000), 400);
   }
   const L = buildLib(liveFiles(), fromDir);
   if (!L) {
@@ -1852,6 +1874,8 @@ document.querySelectorAll('label[role=button]').forEach((l) => l.addEventListene
 $('prevBtn').addEventListener('click', () => playAt(playNode, playIdx - 1));
 $('nextBtn').addEventListener('click', () => playAt(playNode, playIdx + 1));
 $('upBtn').addEventListener('click', goUp);
+/* 一覧の上のバーはスクロールについてくる。少しでも下がったら、境目に線 */
+window.addEventListener('scroll', () => $('barLib').classList.toggle('scrolled', window.scrollY > 2), { passive: true });
 
 /* 一覧：画面の左端から右へはらうと、ひとつ上のフォルダへ（Safariの「戻る」と同じ）。
    左端の細い帯だけで受けるので、フォルダの帯の横スクロールとはぶつからない。帯の上のタップは下のものに渡す */
