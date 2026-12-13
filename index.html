@@ -112,6 +112,14 @@ svg{display:block}
 .cap .meta{flex:none;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .meta .du:empty{display:none}
 .meta .du:not(:empty)+.sz::before{content:'・'}
+#laterBtn{margin-top:8px}
+#laterNote{margin:6px 2px 0;text-align:center}
+.xrow{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 2px;border-bottom:1px solid var(--line);font-size:14px}
+.xrow .opt{flex:1}
+.xst{flex:none;color:var(--mute);font-size:12px;white-space:nowrap}
+.xrow.ok .xst{color:var(--keep)}
+.xrow.ng .xst{color:var(--cut);white-space:normal;max-width:45%;text-align:right}
+.oprow.cut .opk,.oprow.pages .opk{background:rgba(255,196,77,.16);color:#ffc44d}
 .items>.sum{grid-column:1/-1;padding:8px 4px 0;text-align:center;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
 .cap .mk{display:inline-flex;align-items:center;gap:2px;color:var(--keep);font-size:12px;font-weight:700}
 .cap .mk .ic{width:15px;height:15px}
@@ -293,6 +301,8 @@ body:not(.editing) .edit{display:none}
     <p class="tot" id="total"></p>
     <ol class="segs" id="segs"></ol>
     <button class="btn primary wide" id="exportBtn" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg>書き出す</button>
+    <button class="btn wide" id="laterBtn" hidden disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>あとでまとめて書き出す</button>
+    <p class="small mute" id="laterNote" hidden></p>
     <p class="engine" id="engine"></p>
     <div class="status" id="status" hidden>
       <div class="bar2"><i id="barFill"></i></div>
@@ -323,6 +333,8 @@ let ff = null, engineReady = false, thumbToken = 0, flashTimer = 0;
 let lib = null, cwd = null, mode = 'start', playNode = null, playIdx = -1, lastKey = '', editing = false;
 /* 整理：移動予定のファイルの仮の場所、削除予定、選んでいるもの */
 const vpath = new Map(), gone = new Set(), sel = new Set();
+const cuts = new Map(), pdel = new Map();   // あとで書き出す：動画は残す区間、PDFは削除するページ
+let exported = null;                         // まとめて書き出したもの（保存先で探す名前）
 let allFiles = [], libFromDir = false, rootName = '', organizing = false, selNode = null, sentOps = '';
 const marksBy = new Map();
 
@@ -504,6 +516,11 @@ function render() {
   $('total').textContent = segs.length ? '合計 ' + fmt(total) + (file && dur ? '・約 ' + fmtSize(file.size * total / dur) : '') : '';
   $('total').hidden = !segs.length;
   $('exportBtn').disabled = busy || !segs.length || !file;
+  $('laterBtn').hidden = !rootName || !file;
+  $('laterBtn').disabled = busy || !segs.length || !file;
+  const lc = file && cuts.get(file);
+  $('laterNote').hidden = !lc;
+  if (lc) $('laterNote').textContent = 'あとで書き出す予定に入っています（' + lc.length + '区間）。区間を変えたら、もう一度押すと予定も変わります';
 }
 
 const timeText = (t) => (editing ? fmt(t) : clock(t));
@@ -619,7 +636,7 @@ async function openFile(f) {
   if (url) URL.revokeObjectURL(url);
   clearResult();
   file = f;
-  segs = (marksBy.get(keyOf(f)) || []).map((g) => ({ ...g }));
+  segs = (marksBy.get(keyOf(f)) || (cuts.get(f) || []).map((r) => ({ s: r.s, e: r.e, open: false }))).map((g) => ({ ...g }));
   kf = null;
   movie = null;
   dur = 0;
@@ -806,7 +823,8 @@ function renderLib(keepY) {
     b._f = f;
     if (it.pdf) {
       b.className = 'pitem';
-      b.innerHTML = '<span class="pth">' + SVG_DOC + '<span class="ck"></span>' + (vpath.has(f) ? '<span class="mvtag">移動予定</span>' : '') + '<span class="pg" hidden></span></span><span class="pcap"></span>';
+      const tags = (pdel.has(f) ? '書き出し' : '') + (vpath.has(f) ? (pdel.has(f) ? '・' : '') + '移動' : '');
+      b.innerHTML = '<span class="pth">' + SVG_DOC + '<span class="ck"></span>' + (tags ? '<span class="mvtag">' + tags + '予定</span>' : '') + '<span class="pg" hidden></span></span><span class="pcap"></span>';
       b.querySelector('.pcap').textContent = titleOf(f);
       b._kind = 'tile';
       setPg(b, null);
@@ -816,7 +834,7 @@ function renderLib(keepY) {
     } else {
       const m = marksBy.get(k);
       b.className = 'vitem';
-      b.innerHTML = '<span class="ck"></span><canvas class="film"></canvas><span class="cap"><span class="nm"></span>' + (m && m.length ? '<span class="mk">' + SVG_CUT + m.length + '</span>' : '') + (vpath.has(f) ? '<span class="mvtag">移動予定</span>' : '') + '<span class="meta"><span class="du"></span><span class="sz"></span></span></span>';
+      b.innerHTML = '<span class="ck"></span><canvas class="film"></canvas><span class="cap"><span class="nm"></span>' + (m && m.length ? '<span class="mk">' + SVG_CUT + m.length + '</span>' : '') + (cuts.has(f) ? '<span class="mvtag">書き出し予定</span>' : '') + (vpath.has(f) ? '<span class="mvtag">移動予定</span>' : '') + '<span class="meta"><span class="du"></span><span class="sz"></span></span></span>';
       b.querySelector('.nm').textContent = titleOf(f);
       b.querySelector('.sz').textContent = fmtSize(f.size);
       b.setAttribute('aria-label', titleOf(f) + '（' + fmtSize(f.size) + (m && m.length ? '・区間 ' + m.length : '') + '）');
@@ -863,23 +881,39 @@ const inRoot = (p) => p.split('/').slice(1).join('/');   // 開いたフォル�
 const dirOf = (p) => p.split('/').slice(0, -1).join('/');
 const baseOf = (p) => p.split('/').pop();
 const pathOf = (d) => { const a = []; for (let x = d; x && x.parent; x = x.parent) a.unshift(x.name); return a; };
-function opsList() {
+function opsList() {   // 1つのファイルについて：書き出し（置き換え）→ 移動 の順。削除するものは削除だけ
   const out = [];
   for (const f of allFiles) {
-    if (gone.has(f)) out.push({ op: 'del', path: inRoot(origOf(f)), f });
-    else if (vpath.has(f)) {
+    const path = inRoot(origOf(f));
+    if (gone.has(f)) { out.push({ op: 'del', path, f }); continue; }
+    if (cuts.has(f)) out.push({ op: 'cut', path, segs: cuts.get(f), size: f.size, mt: f.lastModified, f });
+    if (pdel.has(f)) { const p = pdel.get(f); out.push({ op: 'pages', path, del: p.del, n: p.n, size: f.size, mt: f.lastModified, f }); }
+    if (vpath.has(f)) {
       const to = inRoot(vpath.get(f));
-      out.push({ op: 'mv', path: inRoot(origOf(f)), to: dirOf(to), name: baseOf(to), f });
+      out.push({ op: 'mv', path, to: dirOf(to), name: baseOf(to), f });
     }
   }
   return out;
+}
+const sigOf = (o) => o.op + '|' + o.path + '|' + JSON.stringify(o.op === 'cut' ? o.segs : o.del);
+const expKey = () => 'vc-exp|' + rootName;
+function exportedOK() {   // まとめて書き出した中身が、いまの予定と同じか
+  const need = opsList().filter((o) => o.op === 'cut' || o.op === 'pages');
+  if (!need.length) return true;
+  if (!exported) return false;
+  const have = new Map(exported.items.map((x) => [x.sig, x]));
+  return need.every((o) => have.has(sigOf(o)));
 }
 const plainOps = () => opsList().map(({ f, ...o }) => o);
 const opsKey = () => 'vc-ops|' + rootName;
 function saveOps() {
   if (!rootName) return;
   const ops = plainOps();
-  try { if (ops.length) localStorage.setItem(opsKey(), JSON.stringify(ops)); else localStorage.removeItem(opsKey()); } catch (e) {}
+  try {
+    if (ops.length) localStorage.setItem(opsKey(), JSON.stringify(ops)); else localStorage.removeItem(opsKey());
+    if (exported) localStorage.setItem(expKey(), JSON.stringify(exported)); else localStorage.removeItem(expKey());
+  } catch (e) {}
+  updateOrgUI();
 }
 function restoreOps() {
   let ops = [];
@@ -891,7 +925,13 @@ function restoreOps() {
     if (!f) continue;   // 元の場所にもう無い：実行済み（か、ほかで動かした）
     if (o.op === 'del') gone.add(f);
     else if (o.op === 'mv' && o.name) vpath.set(f, rootName + '/' + (o.to ? o.to + '/' : '') + o.name);
+    else if ((o.op === 'cut' || o.op === 'pages') && f.size === o.size && f.lastModified === o.mt) {   // 中身が変わっていたら、もう書き出し済み
+      if (o.op === 'cut' && Array.isArray(o.segs) && o.segs.length) cuts.set(f, o.segs);
+      if (o.op === 'pages' && Array.isArray(o.del) && o.del.length) pdel.set(f, { del: o.del, n: o.n });
+    }
   }
+  try { exported = JSON.parse(localStorage.getItem(expKey()) || 'null'); } catch (e) { exported = null; }
+  if (exported && !(Array.isArray(exported.items) && exportedOK())) exported = null;
   saveOps();
 }
 function relib(keepY) {   // 予定を変えたあと、同じフォルダを開いたまま一覧を作り直す
@@ -922,10 +962,10 @@ function updateOrgUI() {
   const ops = inLib && !organizing ? plainOps() : [];
   $('pendBar').hidden = !ops.length;
   if (ops.length) {
-    const nd = ops.filter((o) => o.op === 'del').length, nm = ops.length - nd;
+    const nd = ops.filter((o) => o.op === 'del').length, nm = ops.filter((o) => o.op === 'mv').length, nx = ops.length - nd - nm;
     const sent = sentOps === JSON.stringify(ops);
     $('pendT').textContent = sent ? 'Scriptableで実行したら、フォルダを開き直してください'
-      : '整理 ' + ops.length + '件（' + [nd ? '削除 ' + nd : '', nm ? '移動 ' + nm : ''].filter(Boolean).join('・') + '）';
+      : '整理 ' + ops.length + '件（' + [nx ? '書き出し ' + nx : '', nd ? '削除 ' + nd : '', nm ? '移動 ' + nm : ''].filter(Boolean).join('・') + '）';
     $('pendRun').hidden = sent;
     $('pendReopen').hidden = !sent;
   }
@@ -954,7 +994,7 @@ $('orgAll').addEventListener('click', () => {
 $('orgDel').addEventListener('click', () => {
   const n = sel.size;
   if (!n) return;
-  for (const f of sel) { gone.add(f); vpath.delete(f); }
+  for (const f of sel) { gone.add(f); vpath.delete(f); cuts.delete(f); pdel.delete(f); }
   setOrganizing(false);
   saveOps();
   relib(window.scrollY);
@@ -1040,12 +1080,15 @@ function openPendSheet() {
     const r = document.createElement('div');
     r.className = 'oprow ' + o.op;
     r.innerHTML = '<span class="opk"></span><span class="opt"></span><button class="ib" type="button" aria-label="この予定を取り消す" title="取り消す"><svg class="ic" viewBox="0 0 24 24"><path d="M9 14 4.5 9.5 9 5"/><path d="M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3"/></svg></button>';
-    r.querySelector('.opk').textContent = o.op === 'del' ? '削除' : '移動';
+    r.querySelector('.opk').textContent = { del: '削除', mv: '移動', cut: '書き出し', pages: 'ページ削除' }[o.op];
     r.querySelector('.opt').textContent = o.op === 'del' ? o.path
+      : o.op === 'cut' ? o.path + '（' + o.segs.length + '区間・' + fmt(o.segs.reduce((a, g) => a + g.e - g.s, 0)) + '）'
+      : o.op === 'pages' ? o.path + '（' + o.del.length + 'ページを削除）'
       : o.path + ' → ' + (o.to || rootName) + '/' + (o.name !== baseOf(o.path) ? o.name : '');
     r.querySelector('button').addEventListener('click', () => {
-      gone.delete(o.f);
-      vpath.delete(o.f);
+      if (o.op === 'cut') cuts.delete(o.f);
+      else if (o.op === 'pages') pdel.delete(o.f);
+      else { gone.delete(o.f); vpath.delete(o.f); }
       saveOps();
       relib(window.scrollY);
       openPendSheet();
@@ -1054,25 +1097,139 @@ function openPendSheet() {
   }
   const help = document.createElement('p');
   help.className = 'ohelp';
-  help.innerHTML = '「実行」でScriptableが開き、確認のあとでまとめて動かします。削除したファイルは元に戻せません。<br>初めて使うとき：Scriptableにスクリプト「<b></b>」を入れ、Scriptableの設定の<b>File Bookmarks</b>に、このフォルダ「<b></b>」かその親のフォルダを追加しておいてください。';
+  help.innerHTML = '「実行」でScriptableが開き、確認のあとでまとめて動かします。削除したファイルは元に戻せません。書き出しがあるときは、先にこのアプリで書き出して、共有シートの「ファイルに保存」で、このフォルダの中に一度保存します。<br>初めて使うとき：Scriptableにスクリプト「<b></b>」を入れ、Scriptableの設定の<b>File Bookmarks</b>に、このフォルダ「<b></b>」かその親のフォルダを追加しておいてください。';
   const bs = help.querySelectorAll('b');
   bs[0].textContent = ORG_SCRIPT;
   bs[2].textContent = rootName;
   box.appendChild(help);
-  sheetBtn('すべて取り消す', '', () => { gone.clear(); vpath.clear(); saveOps(); sheetClose(); relib(window.scrollY); });
+  sheetBtn('すべて取り消す', '', () => { gone.clear(); vpath.clear(); cuts.clear(); pdel.clear(); exported = null; saveOps(); sheetClose(); relib(window.scrollY); });
   sheetBtn('内容をコピー', '', copyOps);
-  sheetBtn('Scriptableで実行', 'primary', () => { sheetClose(); runOps(); });
+  if (exported && ops.some((o) => o.op === 'cut' || o.op === 'pages')) sheetBtn('書き出し直す', '', () => { exported = null; saveOps(); openExportSheet(); });
+  sheetBtn(exportedOK() ? 'Scriptableで実行' : '書き出して実行', 'primary', () => { sheetClose(); runOps(); });
 }
 $('pendOpen').addEventListener('click', openPendSheet);
 $('pendRun').addEventListener('click', () => runOps());
-const opsData = () => JSON.stringify({ app: 'douga-cutter', v: 1, root: rootName, ops: plainOps() });
+
+/* まとめて書き出し：動画は元のMP4/MOVから残す区間だけをつなぐ（再エンコードしない）。PDFは削除するページを抜く。
+   できたものを共有シート1回で保存してもらい、そのあとScriptableが元の場所に置き換える */
+let expRun = 0, expBuilt = null;
+async function cutBlob(f, ranges) {
+  if (!window.MP4Cut) throw new Error('切り出す部品がありません');
+  const m = await MP4Cut.open(f);
+  if (!m || !m.ok) throw new Error('MP4・MOV以外は、1本ずつ書き出してください');
+  return MP4Cut.cut(f, m, ranges).blob;
+}
+async function pdfWithout(f, del) {
+  if (!pv) throw new Error('PDFの部品がありません');
+  const lib = await pv.lib();
+  const task = lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()), ...pv.docOpts(lib) });
+  try {
+    const doc = await task.promise;
+    const ranges = [];
+    for (const o of [...del].sort((a, b) => a - b)) { const l = ranges[ranges.length - 1]; if (l && l[1] === o - 1) l[1] = o; else ranges.push([o, o]); }
+    const out = await doc.extractPages([{ document: null, excludePages: ranges }]);
+    const check = lib.getDocument({ data: out.slice(), ...pv.docOpts(lib) });
+    let n = -1;
+    try { n = (await check.promise).numPages; } finally { check.destroy(); }
+    if (n !== doc.numPages - del.length) throw new Error('ページ数が合いません');
+    return new Blob([out], { type: 'application/pdf' });
+  } catch (e) {
+    if (e && e.name === 'PasswordException') throw new Error('パスワード付きは、開いて1つずつ保存してください');
+    throw e;
+  } finally { task.destroy(); }
+}
+async function openExportSheet() {
+  const run = ++expRun;
+  expBuilt = null;
+  const need = opsList().filter((o) => o.op === 'cut' || o.op === 'pages');
+  if (!need.length) { runOps(true); return; }
+  const box = sheetOpen('まとめて書き出し（' + need.length + '件）');
+  const tag = Math.random().toString(36).slice(2, 6);
+  const rows = need.map((o) => {
+    const r = document.createElement('div');
+    r.className = 'xrow';
+    r.innerHTML = '<span class="opt"></span><span class="xst">待っています</span>';
+    r.querySelector('.opt').textContent = o.path;
+    box.appendChild(r);
+    return r;
+  });
+  const help = document.createElement('p');
+  help.className = 'ohelp';
+  help.textContent = 'できたら「保存」を押し、共有シートの「ファイルに保存」で、このフォルダ「' + rootName + '」の中のどこかに保存してください（全部まとめて1回で保存できます）。そのあと「Scriptableで仕上げる」で、元のファイルと置き換えます。';
+  box.appendChild(help);
+  const saveB = sheetBtn('保存', 'primary', () => saveExports(help));
+  saveB.disabled = true;
+  const built = [];
+  for (let i = 0; i < need.length; i++) {
+    if (run !== expRun || $('sheet').hidden) return;   // 閉じたらやめる
+    const o = need[i], st = rows[i].querySelector('.xst');
+    st.textContent = '作っています…';
+    try {
+      const blob = o.op === 'cut' ? await cutBlob(o.f, o.segs) : await pdfWithout(o.f, o.del);
+      const file = new File([blob], '書き出し-' + tag + '-' + (i + 1) + '-' + o.f.name, { type: blob.type || (o.op === 'cut' ? 'video/mp4' : 'application/pdf') });
+      built.push({ o, file });
+      rows[i].classList.add('ok');
+      st.textContent = fmtSize(blob.size);
+    } catch (e) {
+      rows[i].classList.add('ng');
+      st.textContent = 'できません：' + ((e && e.message) || e);
+    }
+  }
+  if (run !== expRun) return;
+  if (!built.length) { help.textContent = '書き出せるものがありませんでした。'; saveB.remove(); return; }
+  if (built.length < need.length) help.textContent += ' できなかったものは、予定に残ります。';
+  expBuilt = { tag, built };
+  saveB.disabled = false;
+}
+async function saveExports(help) {
+  if (!expBuilt) return;
+  const files = expBuilt.built.map((b) => b.file);
+  let ok = false;
+  if (window.claude && typeof window.claude.use === 'function') {   // Claudeの中：1つずつ保存
+    const d = dl || await Promise.race([dlReady, new Promise((r) => setTimeout(() => r(null), 5000))]);
+    if (!d) { ltoast('この画面からは保存できません。ホーム画面のアプリ（PWA版）で使ってください'); return; }
+    try { for (const f of files) await d.save({ filename: f.name, data: f }); ok = true; }
+    catch (e) { ltoast(e && e.code === 'declined' ? '保存をやめました' : '保存できませんでした'); }
+  } else if (navigator.canShare && navigator.share && navigator.canShare({ files })) {
+    try { await navigator.share({ files }); ok = true; }
+    catch (e) { if (!(e && e.name === 'AbortError')) ltoast('保存できませんでした'); }
+  } else {
+    for (const f of files) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(f);
+      a.download = f.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+    ok = true;
+  }
+  if (!ok) return;
+  exported = { tag: expBuilt.tag, at: Date.now(), items: expBuilt.built.map((b) => ({ sig: sigOf(b.o), name: b.file.name, path: b.o.path })) };
+  saveOps();
+  $('sheetF').textContent = '';
+  sheetBtn('Scriptableで仕上げる', 'primary', () => { sheetClose(); runOps(true); });
+  help.textContent = '保存できたら「Scriptableで仕上げる」を押してください。Scriptableが保存したファイルを探して、元のファイルと置き換えます（移動・削除の予定もいっしょに実行します）。';
+}
+function sendOps() {   // Scriptableへ渡す内容：書き出したファイルの置き換え → 移動 → 削除
+  const ops = opsList(), out = [];
+  const have = new Map(((exported && exported.items) || []).map((x) => [x.sig, x]));
+  for (const o of ops) {
+    if (o.op === 'cut' || o.op === 'pages') { const x = have.get(sigOf(o)); if (x) out.push({ op: 'put', name: x.name, path: o.path }); }
+  }
+  for (const o of ops) if (o.op === 'mv') out.push({ op: 'mv', path: o.path, to: o.to, name: o.name });
+  for (const o of ops) if (o.op === 'del') out.push({ op: 'del', path: o.path });
+  return out;
+}
+const opsData = () => JSON.stringify({ app: 'douga-cutter', v: 2, root: rootName, ops: sendOps() });
 async function copyOps() {
   try { await navigator.clipboard.writeText(opsData()); ltoast('コピーしました。Scriptableで「' + ORG_SCRIPT + '」を実行すると、この内容で動きます', 5000); }
   catch (e) { ltoast('コピーできませんでした'); }
 }
-function runOps() {
+function runOps(now) {
   const ops = plainOps();
   if (!ops.length) return;
+  if (!now && !exportedOK()) { openExportSheet(); return; }   // 書き出しが先
   const url = 'scriptable:///run?scriptName=' + encodeURIComponent(ORG_SCRIPT) + '&data=' + encodeURIComponent(opsData());
   sentOps = JSON.stringify(ops);
   window.__vcLastLaunch = url;   // 確認用
@@ -1472,6 +1629,12 @@ const pv = window.PdfView ? window.PdfView({
   get online() { return !(window.claude && window.claude.use) && navigator.onLine; },
   onClose: () => closePdf(),
   sibling: (d) => { const i = pdfIdx + d; return pdfNode && i >= 0 && i < pdfNode.pdfs.length ? pdfNode.pdfs[i] : null; },
+  later: {   // PDFの「あとで保存」：削除するページを整理の予定に
+    can: () => !!rootName,
+    get: (f) => pdel.get(f) || null,
+    set: (f, del, n) => { if (allFiles.includes(f)) { pdel.set(f, { del, n }); saveOps(); } },
+    clear: (f) => { if (pdel.delete(f)) saveOps(); },
+  },
   opened: (f) => { if (pdfNode) pdfIdx = pdfNode.pdfs.indexOf(f); lastKey = keyOf(f); },
 }) : null;
 function openPdf(f) {
@@ -1489,12 +1652,18 @@ function closePdf() {
 
 function useFiles(files, fromDir) {
   if (busy) return;
-  vpath.clear(); gone.clear(); sel.clear();
-  organizing = false; sentOps = ''; selNode = null;
+  vpath.clear(); gone.clear(); sel.clear(); cuts.clear(); pdel.clear();
+  organizing = false; sentOps = ''; selNode = null; exported = null;
   allFiles = files;
   libFromDir = !!fromDir;
   rootName = fromDir && files.length ? origOf(files[0]).split('/')[0] : '';
-  if (rootName) restoreOps();
+  if (rootName) {
+    restoreOps();
+    if (exported) {   // まとめて書き出したファイル（置き換え待ち）は、一覧には出さない
+      const staged = new Set(exported.items.map((x) => x.name));
+      allFiles = allFiles.filter((f) => !staged.has(f.name));
+    }
+  }
   const L = buildLib(liveFiles(), fromDir);
   if (!L) {
     if (mode !== 'start') setMode('start');
@@ -1911,18 +2080,29 @@ $('inBtn').addEventListener('click', markIn);
 $('outBtn').addEventListener('click', markOut);
 
 /* ---------- 書き出しと保存 ---------- */
+function mergedRanges(list) {
+  const ranges = [];
+  for (const g of list) {
+    const last = ranges[ranges.length - 1];
+    if (last && g.s <= last.e + 0.05) last.e = Math.max(last.e, g.e);
+    else ranges.push({ s: g.s, e: g.e });
+  }
+  return ranges;
+}
+$('laterBtn').addEventListener('click', () => {
+  if (busy || !file || !segs.length || !rootName) return;
+  cuts.set(file, mergedRanges(segs));
+  saveOps();
+  render();
+  flash('あとで書き出す予定に入れました');
+});
 $('exportBtn').addEventListener('click', async () => {
   if (busy || !segs.length || !file) return;
   busy = true;
   clearResult();
   render();
   const t0 = performance.now();
-  const ranges = [];
-  for (const g of segs) {
-    const last = ranges[ranges.length - 1];
-    if (last && g.s <= last.e + 0.05) last.e = Math.max(last.e, g.e);
-    else ranges.push({ s: g.s, e: g.e });
-  }
+  const ranges = mergedRanges(segs);
   try {
     setStatus('準備中…', 0.05);
     const m = movie || (movieP ? await movieP : null);

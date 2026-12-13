@@ -609,7 +609,7 @@ async function offerSave(blob, name, n) {
   const info = `${name}\n${n}ページ・${mb(blob.size)}`;
   modal({ title: '保存しています…', text: `${info}\n\n元のPDFと同じフォルダに保存して「置き換える」を選ぶと、上書きされます。`, spin: true });
   const r = await saveBlob(blob, name);
-  if (r === 'saved' || r === 'shared') { setDirty(false); noteEdits(true); modal({ title: r === 'shared' ? '完了しました' : '保存しました', text: info, buttons: [{ label: '閉じる', cls: 'pri' }] }); return; }
+  if (r === 'saved' || r === 'shared') { setDirty(false); noteEdits(true); if (laterOK()) HOST.later.clear(S.file); S.laterMode = false; modal({ title: r === 'shared' ? '完了しました' : '保存しました', text: info, buttons: [{ label: '閉じる', cls: 'pri' }] }); return; }
   const again = await modal({ title: r.title, text: r.text ? `${r.text}\n\n${info}` : info, buttons: r.retry ? [{ label: '閉じる' }, { label: 'もう一度保存', value: 'retry', cls: 'pri' }] : [{ label: '閉じる', cls: 'pri' }] });
   if (again === 'retry') offerSave(blob, name, n);
 }
@@ -847,7 +847,36 @@ function setView(on) {
   updateSelUI(); schedule();
 }
 editTgl.addEventListener('click', () => { if (S.pdf) setView(!S.view); });
-const leaveOK = async (label) => !S.dirty || (await modal({ title: '保存していない削除があります', text: '閉じても、次にこのPDFを開いたときに戻せます。', buttons: [{ label: 'キャンセル', value: false }, { label, value: true, cls: 'pri' }] })) === true;
+/* あとで保存：削除したページを、動画カッターの整理の予定に入れる（整理の「実行」でまとめて保存） */
+const laterOK = () => !!(HOST.later && HOST.later.can() && S.file);
+function keepLater() {
+  const del = [];
+  for (let o = 0; o < S.n; o++) if (S.posOf[o] < 0) del.push(o);
+  if (del.length) HOST.later.set(S.file, del, S.n); else HOST.later.clear(S.file);
+  setDirty(false);
+  noteEdits(true);   // 「前回の編集を戻す」用の控えは消す（予定の方に入っている）
+}
+function applyLater() {   // 予定に入っているPDFを開いたら、その削除を表示しておく
+  S.laterMode = false;
+  const r = HOST.later && S.file && HOST.later.get(S.file);
+  if (!r || !S.pdf || r.n !== S.n) return;
+  const gone = new Set(r.del.filter(o => Number.isInteger(o) && o >= 0 && o < S.n));
+  if (!gone.size || gone.size >= S.n) return;
+  S.order = S.order.filter(o => !gone.has(o));
+  setDirty(true); rebuild(); updateSelUI(); schedule();
+  S.laterMode = true;
+  toast(`あとで保存する予定の削除（${gone.size}ページ）を表示しています`);
+}
+async function leaveOK(label) {
+  if (S.laterMode && laterOK()) { keepLater(); return true; }   // 予定から開いたもの：変えた分も予定に
+  if (!S.dirty) return true;
+  const later = laterOK();
+  const r = await modal({ title: '保存していない削除があります',
+    text: later ? '「あとで保存」にすると、整理の「実行」で、ほかの書き出しとまとめて保存します。' : '閉じても、次にこのPDFを開いたときに戻せます。',
+    buttons: [{ label: 'キャンセル', value: false }, ...(later ? [{ label: 'あとで保存', value: 'later' }] : []), { label, value: true, cls: 'pri' }] });
+  if (r === 'later') { keepLater(); return true; }
+  return r === true;
+}
 async function goBack() {
   if (!(await leaveOK('閉じる'))) return false;
   if (dlgDone || !dlg.hidden) closeModal(null);
@@ -875,6 +904,7 @@ async function goTo(f, d) {   // d: 1 = 次（左へ出ていく）, -1 = 前
   slide(d * w * 0.3, 0, 0, 0);
   if (HOST.opened) HOST.opened(f);
   await openFile(f);
+  applyLater();
   void work.offsetWidth;
   slide(0, 0, 1, 200); await wait(200); slide(0, 0, 1, 0);
 }
@@ -980,6 +1010,7 @@ return {
     S.view = true; app.classList.add('view'); editTgl.textContent = '編集'; TDPR = sharp();
     S.editTz = 0; S.tz = 1e9; S.tzKept = true;
     await openFile(file);
+    applyLater();
   },
   get open_() { return !hostEl.hidden; },
 };
