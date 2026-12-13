@@ -801,7 +801,7 @@ $('#thinOK').addEventListener('click', () => thinClose(true));
 $('#invBtn').addEventListener('click', () => { if (!S.pdf) return; thinClose(true); S.range = null; dropAnchor(false); for (const o of S.order) setSel(o, !S.sel.has(o)); updateSelUI(); });
 delBtn.addEventListener('click', del);
 undoBtn.addEventListener('click', undo);
-saveBtn.addEventListener('click', save);
+saveBtn.addEventListener('click', () => { if (laterOK()) saveLater(); else save(); });
 /* size: the slider, or pinch the list */
 zoom.addEventListener('input', () => { S.resizing = true; setTZ(tzOf(+zoom.value)); });
 zoom.addEventListener('change', () => { S.resizing = false; keepTZ(); schedule(); });
@@ -863,6 +863,14 @@ function keepLater() {
   noteEdits(true);   // 「前回の編集を戻す」用の控えは消す（予定の方に入っている）
   return del.length;
 }
+/* フォルダから開いたPDFの「あとで保存」：共有シートも確認も出さず、削除を整理の予定に入れるだけ */
+function saveLater() {
+  if (!S.pdf) return;
+  const n = keepLater();
+  S.laterMode = n > 0;
+  toast(n ? `${n}ページの削除を、あとで保存に入れました（整理の「実行」でまとめて保存）` : 'あとで保存の予定から外しました', null, null, 3500);
+}
+function syncSaveLabel() { saveBtn.textContent = laterOK() ? 'あとで保存' : '保存'; }
 function flushEdits() {   // 閉じる前に、削除したページの控えをすぐ書く（ふだんは少し待ってから書く）
   clearTimeout(editsT);
   if (!S.pdf || BR) return;
@@ -929,6 +937,7 @@ async function goTo(f, d) {   // d: 1 = 次（左へ出ていく）, -1 = 前
   if (HOST.opened) HOST.opened(f);
   await openFile(f);
   applyLater();
+  syncSaveLabel();
   if (msg) toast(msg, null, null, 4500);
   void work.offsetWidth;
   slide(0, 0, 1, 200); await wait(200); slide(0, 0, 1, 0);
@@ -986,7 +995,7 @@ const preKey = () => S.gen + '|' + S.order.join(',');
 function schedulePre() {
   clearTimeout(preT);
   if (pre && pre.k !== preKey()) pre = null;
-  if (!S.pdf || BR || !S.dirty || window.claude?.use) return;
+  if (!S.pdf || BR || !S.dirty || window.claude?.use || laterOK()) return;   // フォルダの中では「あとで保存」なので作らない
   const k = preKey();
   preT = setTimeout(async () => {
     try {
@@ -1060,6 +1069,7 @@ return {
     S.editTz = 0; S.tz = 1e9; S.tzKept = true;
     await openFile(file);
     applyLater();
+    syncSaveLabel();
   },
   get open_() { return !hostEl.hidden; },
 };
