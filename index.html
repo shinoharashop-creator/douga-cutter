@@ -970,16 +970,35 @@ function tmpRemember(names) {
   for (const n of names) a.push({ name: n, at: Date.now() });
   try { localStorage.setItem(tmpKey(), JSON.stringify(a.slice(-200))); } catch (e) {}
 }
+/* 片付けを取り消したファイルは覚えておき、開き直しても片付けの予定に戻さない（場所・大きさ・日時が同じ間）。
+   その名前は Scriptable にも渡さない。「すべて取り消す」では、控えておいた名前も全部忘れる */
+const skipKey = () => 'vc-skip|' + rootName;
+const fileKey = (f) => inRoot(origOf(f)) + '|' + f.size + '|' + f.lastModified;
+function skipLoad() {
+  try { const a = JSON.parse(localStorage.getItem(skipKey()) || '[]'); return new Set(Array.isArray(a) ? a : []); } catch (e) { return new Set(); }
+}
+function keepStrays(files) {
+  if (!rootName || !files.length) return;
+  const s = skipLoad();
+  for (const f of files) s.add(fileKey(f));
+  const names = new Set(files.map((f) => f.name.normalize('NFC')));
+  try {
+    localStorage.setItem(skipKey(), JSON.stringify([...s].slice(-500)));
+    localStorage.setItem(tmpKey(), JSON.stringify(tmpLoad().filter((x) => !names.has(x.name.normalize('NFC')))));
+  } catch (e) {}
+}
+const tmpClear = () => { try { localStorage.removeItem(tmpKey()); } catch (e) {} };
 const STRAY_RE = /^書き出し-(?:[0-9a-z]{6}|[0-9a-z]{2,6}-\d{1,3})-(.+)$/;
 function findStrays() {
   const nf = (x) => String(x).normalize('NFC');
+  const skip = skipLoad();
   const keep = new Set(exported ? exported.items.map((x) => nf(x.name)).concat(exported.manifest ? [nf(exported.manifest)] : []) : []);
   const hist = new Set(tmpLoad().map((x) => nf(x.name)));
   const orig = new Set();
   for (const f of allFiles) if (!nf(f.name).startsWith('書き出し-')) orig.add(nf(f.name));
   return allFiles.filter((f) => {
     const n = nf(f.name);
-    if (keep.has(n) || hiddenPath(f)) return false;
+    if (keep.has(n) || hiddenPath(f) || skip.has(fileKey(f))) return false;
     if (hist.has(n)) return true;
     const m = STRAY_RE.exec(n);
     if (!m) return false;
@@ -1144,7 +1163,7 @@ function openPendSheet() {
     r.querySelector('button').addEventListener('click', () => {
       if (o.op === 'cut') cuts.delete(o.f);
       else if (o.op === 'pages') pdel.delete(o.f);
-      else if (o.op === 'tmp') strays.delete(o.f);
+      else if (o.op === 'tmp') { strays.delete(o.f); keepStrays([o.f]); }
       else { gone.delete(o.f); vpath.delete(o.f); }
       saveOps();
       relib(window.scrollY);
@@ -1159,7 +1178,11 @@ function openPendSheet() {
   bs[0].textContent = bs[1].textContent = ORG_SCRIPT;
   bs[3].textContent = rootName;
   box.appendChild(help);
-  sheetBtn('すべて取り消す', '', () => { gone.clear(); vpath.clear(); cuts.clear(); pdel.clear(); strays.clear(); exported = null; saveOps(); sheetClose(); relib(window.scrollY); });
+  sheetBtn('すべて取り消す', '', () => {
+    keepStrays([...strays]); tmpClear();   // 片付けも取り消したまま（開き直しても戻さない）
+    gone.clear(); vpath.clear(); cuts.clear(); pdel.clear(); strays.clear(); exported = null;
+    saveOps(); sheetClose(); relib(window.scrollY);
+  });
   sheetBtn('内容をコピー', '', copyOps);
   if (exported && ops.some((o) => o.op === 'cut' || o.op === 'pages')) sheetBtn('書き出し直す', '', () => { exported = null; saveOps(); openExportSheet(); });
   sheetBtn(exportedOK() ? 'Scriptableで実行' : '書き出して実行', 'primary', () => { sheetClose(); runOps(); });
