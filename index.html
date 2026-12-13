@@ -113,6 +113,12 @@ svg{display:block}
 .meta .du:empty{display:none}
 .meta .du:not(:empty)+.sz::before{content:'・'}
 #laterBtn{margin-top:8px}
+.xstat{margin:2px 2px 6px;font-size:14px;color:var(--ink)}
+.pbar{height:6px;margin:0 2px 8px;border-radius:3px;background:#262a31;overflow:hidden}
+.pbar i{display:block;width:0;height:100%;border-radius:3px;background:var(--keep);transition:width .25s}
+.pbar.busy i{width:35%;transition:none;animation:pbusy 1.1s ease-in-out infinite}
+@keyframes pbusy{0%{transform:translateX(-110%)}100%{transform:translateX(300%)}}
+@media (prefers-reduced-motion:reduce){.pbar.busy i{animation:none;width:100%;opacity:.5}}
 #laterNote{margin:6px 2px 0;text-align:center}
 .xrow{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 2px;border-bottom:1px solid var(--line);font-size:14px}
 .xrow .opt{flex:1}
@@ -1112,6 +1118,16 @@ $('pendRun').addEventListener('click', () => runOps());
 
 /* まとめて書き出し：動画は元のMP4/MOVから残す区間だけをつなぐ（再エンコードしない）。PDFは削除するページを抜く。
    できたものを共有シート1回で保存してもらい、そのあとScriptableが元の場所に置き換える */
+/* 書き出したファイルの名前は「書き出し-<印>-元の名前」。印は中身（区間やページ、元のファイル）から決まるので、
+   何度書き出しても同じ中身なら同じ名前になり、取り違えない。
+   共有シートで「Run Script」→「動画カッター整理」を選ぶと、ファイルと内容（書き出し-…-整理.txt）がそのままScriptableに渡る。
+   「ファイルに保存」した場合は、あとで「Scriptableで仕上げる」を押すと、Scriptableが名前で探して置き換える */
+const hash6 = (str) => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(36).padStart(7, '0').slice(-6);
+};
+const stagedName = (o) => '書き出し-' + hash6(sigOf(o) + '|' + o.size + '|' + o.mt) + '-' + o.f.name;
 let expRun = 0, expBuilt = null;
 async function cutBlob(f, ranges) {
   if (!window.MP4Cut) throw new Error('切り出す部品がありません');
@@ -1138,13 +1154,26 @@ async function pdfWithout(f, del) {
     throw e;
   } finally { task.destroy(); }
 }
+function pbar(box) {
+  const p = document.createElement('div');
+  p.className = 'pbar';
+  p.setAttribute('role', 'progressbar');
+  p.innerHTML = '<i></i>';
+  box.appendChild(p);
+  return p;
+}
+const setBar = (p, frac) => { p.classList.remove('busy'); p.firstChild.style.width = Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%'; };
+const busyBar = (p) => { p.classList.add('busy'); p.firstChild.style.width = ''; };
 async function openExportSheet() {
   const run = ++expRun;
   expBuilt = null;
   const need = opsList().filter((o) => o.op === 'cut' || o.op === 'pages');
   if (!need.length) { runOps(true); return; }
   const box = sheetOpen('まとめて書き出し（' + need.length + '件）');
-  const tag = Math.random().toString(36).slice(2, 6);
+  const ui = { stat: document.createElement('p'), bar: null, help: document.createElement('p') };
+  ui.stat.className = 'xstat';
+  box.appendChild(ui.stat);
+  ui.bar = pbar(box);
   const rows = need.map((o) => {
     const r = document.createElement('div');
     r.className = 'xrow';
@@ -1153,21 +1182,22 @@ async function openExportSheet() {
     box.appendChild(r);
     return r;
   });
-  const help = document.createElement('p');
-  help.className = 'ohelp';
-  help.textContent = 'できたら「保存」を押し、共有シートの「ファイルに保存」で、このフォルダ「' + rootName + '」の中のどこかに保存してください（全部まとめて1回で保存できます）。そのあと「Scriptableで仕上げる」で、元のファイルと置き換えます。';
-  box.appendChild(help);
-  const saveB = sheetBtn('保存', 'primary', () => saveExports(help));
-  saveB.disabled = true;
+  ui.help.className = 'ohelp';
+  box.appendChild(ui.help);
+  ui.btn = sheetBtn('保存', 'primary', () => saveExports(ui));
+  ui.btn.disabled = true;
   const built = [];
+  let total = 0;
   for (let i = 0; i < need.length; i++) {
     if (run !== expRun || $('sheet').hidden) return;   // 閉じたらやめる
     const o = need[i], st = rows[i].querySelector('.xst');
+    ui.stat.textContent = '作っています ' + (i + 1) + ' / ' + need.length;
+    setBar(ui.bar, i / need.length);
     st.textContent = '作っています…';
     try {
       const blob = o.op === 'cut' ? await cutBlob(o.f, o.segs) : await pdfWithout(o.f, o.del);
-      const file = new File([blob], '書き出し-' + tag + '-' + (i + 1) + '-' + o.f.name, { type: blob.type || (o.op === 'cut' ? 'video/mp4' : 'application/pdf') });
-      built.push({ o, file });
+      built.push({ o, file: new File([blob], stagedName(o), { type: blob.type || (o.op === 'cut' ? 'video/mp4' : 'application/pdf') }) });
+      total += blob.size;
       rows[i].classList.add('ok');
       st.textContent = fmtSize(blob.size);
     } catch (e) {
@@ -1176,52 +1206,87 @@ async function openExportSheet() {
     }
   }
   if (run !== expRun) return;
-  if (!built.length) { help.textContent = '書き出せるものがありませんでした。'; saveB.remove(); return; }
-  if (built.length < need.length) help.textContent += ' できなかったものは、予定に残ります。';
-  expBuilt = { tag, built };
-  saveB.disabled = false;
+  setBar(ui.bar, 1);
+  if (!built.length) { ui.stat.textContent = '書き出せるものがありませんでした'; ui.btn.remove(); return; }
+  ui.stat.textContent = 'できました（' + built.length + '件・合計 ' + fmtSize(total) + '）';
+  ui.help.textContent = '「保存」を押すと共有シートが開きます。「Run Script」→「動画カッター整理」を選ぶと、Scriptableがそのまま元のファイルと置き換えます（移動・削除の予定もいっしょに）。'
+    + (built.length < need.length ? 'できなかったものは、予定に残ります。' : '');
+  expBuilt = { built, total };
+  ui.btn.disabled = false;
 }
-async function saveExports(help) {
-  if (!expBuilt) return;
-  const files = expBuilt.built.map((b) => b.file);
-  let ok = false;
-  if (window.claude && typeof window.claude.use === 'function') {   // Claudeの中：1つずつ保存
-    const d = dl || await Promise.race([dlReady, new Promise((r) => setTimeout(() => r(null), 5000))]);
-    if (!d) { ltoast('この画面からは保存できません。ホーム画面のアプリ（PWA版）で使ってください'); return; }
-    try { for (const f of files) await d.save({ filename: f.name, data: f }); ok = true; }
-    catch (e) { ltoast(e && e.code === 'declined' ? '保存をやめました' : '保存できませんでした'); }
-  } else if (navigator.canShare && navigator.share && navigator.canShare({ files })) {
-    try { await navigator.share({ files }); ok = true; }
-    catch (e) { if (!(e && e.name === 'AbortError')) ltoast('保存できませんでした'); }
-  } else {
-    for (const f of files) {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(f);
-      a.download = f.name;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-    }
-    ok = true;
+function saveExports(ui) {
+  const job = expBuilt;
+  if (!job || ui.btn.disabled) return;
+  const have = new Map(job.built.map((b) => [sigOf(b.o), b.file.name]));
+  const data = opsData(have);
+  const mname = '書き出し-' + hash6(data) + '-整理.txt';
+  const manifest = new File([JSON.stringify(Object.assign(JSON.parse(data), { manifest: mname }))], mname, { type: 'text/plain' });
+  const media = job.built.map((b) => b.file);
+  const done = () => {   // 渡し終わった：書き出したものを覚えておく（ファイルに保存した場合の「仕上げ」と、開き直したときのため）
+    exported = { at: Date.now(), items: job.built.map((b) => ({ sig: sigOf(b.o), name: b.file.name, path: b.o.path })) };
+    sentOps = JSON.stringify(plainOps());
+    saveOps();
+    setBar(ui.bar, 1);
+    ui.stat.textContent = '渡しました';
+    ui.help.textContent = 'Scriptableで「実行」したら、ここに戻って「開き直す」で同じフォルダを選び直してください。共有シートで「ファイルに保存」を選んだときは、このフォルダ「' + rootName + '」の中に保存してから「Scriptableで仕上げる」を押してください。';
+    $('sheetF').textContent = '';
+    const re = document.createElement('label');
+    re.className = 'btn sm';
+    re.htmlFor = 'dirIn';
+    re.textContent = '開き直す';
+    $('sheetF').appendChild(re);
+    sheetBtn('Scriptableで仕上げる', 'primary', () => { sheetClose(); runOps(true); });
+  };
+  const failed = (msg) => {
+    ui.btn.disabled = false;
+    setBar(ui.bar, 1);
+    ui.stat.textContent = msg;
+  };
+  if (window.claude && typeof window.claude.use === 'function') {   // Claudeの中：1つずつ保存（Scriptableへは「仕上げ」で渡す）
+    ui.btn.disabled = true;
+    busyBar(ui.bar);
+    ui.stat.textContent = '保存しています…';
+    (async () => {
+      const d = dl || await Promise.race([dlReady, new Promise((r) => setTimeout(() => r(null), 5000))]);
+      if (!d) { failed('この画面からは保存できません。ホーム画面のアプリ（PWA版）で使ってください'); return; }
+      try { for (const f of media) await d.save({ filename: f.name, data: f }); done(); }
+      catch (e) { failed(e && e.code === 'declined' ? '保存をやめました' : '保存できませんでした'); }
+    })();
+    return;
   }
-  if (!ok) return;
-  exported = { tag: expBuilt.tag, at: Date.now(), items: expBuilt.built.map((b) => ({ sig: sigOf(b.o), name: b.file.name, path: b.o.path })) };
-  saveOps();
-  $('sheetF').textContent = '';
-  sheetBtn('Scriptableで仕上げる', 'primary', () => { sheetClose(); runOps(true); });
-  help.textContent = '保存できたら「Scriptableで仕上げる」を押してください。Scriptableが保存したファイルを探して、元のファイルと置き換えます（移動・削除の予定もいっしょに実行します）。';
+  const files = media.concat(manifest);
+  if (navigator.canShare && navigator.share && navigator.canShare({ files })) {
+    ui.btn.disabled = true;
+    busyBar(ui.bar);
+    ui.stat.textContent = '共有シートを準備しています…';
+    ui.help.textContent = '大きい動画があると、共有シートが開くまで時間がかかります（合計 ' + fmtSize(job.total) + '）。開いたら「Run Script」→「動画カッター整理」を選んでください。';
+    let p;
+    try { p = navigator.share({ files }); } catch (e) { p = Promise.reject(e); }   // 押した操作の中で呼ぶ
+    p.then(done, (e) => {
+      if (e && e.name === 'AbortError') { failed('共有をやめました。もう一度「保存」を押せます'); return; }
+      failed('共有できませんでした' + (e && e.message ? '（' + e.message + '）' : ''));
+    });
+    return;
+  }
+  for (const f of files) {   // 共有シートがない環境：ダウンロード
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(f);
+    a.download = f.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+  done();
 }
-function sendOps() {   // Scriptableへ渡す内容：書き出したファイルの置き換え → 移動 → 削除
+function sendOps(have) {   // Scriptableへ渡す内容：書き出したファイルの置き換え → 移動 → 削除。have：予定の印 → 書き出したファイルの名前
   const ops = opsList(), out = [];
-  const have = new Map(((exported && exported.items) || []).map((x) => [x.sig, x]));
-  for (const o of ops) {
-    if (o.op === 'cut' || o.op === 'pages') { const x = have.get(sigOf(o)); if (x) out.push({ op: 'put', name: x.name, path: o.path }); }
-  }
+  for (const o of ops) if ((o.op === 'cut' || o.op === 'pages') && have.has(sigOf(o))) out.push({ op: 'put', name: have.get(sigOf(o)), path: o.path });
   for (const o of ops) if (o.op === 'mv') out.push({ op: 'mv', path: o.path, to: o.to, name: o.name });
   for (const o of ops) if (o.op === 'del') out.push({ op: 'del', path: o.path });
   return out;
 }
-const opsData = () => JSON.stringify({ app: 'douga-cutter', v: 2, root: rootName, ops: sendOps() });
+const exportedMap = () => new Map(((exported && exported.items) || []).map((x) => [x.sig, x.name]));
+const opsData = (have) => JSON.stringify({ app: 'douga-cutter', v: 3, root: rootName, ops: sendOps(have || exportedMap()) });
 async function copyOps() {
   try { await navigator.clipboard.writeText(opsData()); ltoast('コピーしました。Scriptableで「' + ORG_SCRIPT + '」を実行すると、この内容で動きます', 5000); }
   catch (e) { ltoast('コピーできませんでした'); }
@@ -1629,6 +1694,7 @@ const pv = window.PdfView ? window.PdfView({
   get online() { return !(window.claude && window.claude.use) && navigator.onLine; },
   onClose: () => closePdf(),
   sibling: (d) => { const i = pdfIdx + d; return pdfNode && i >= 0 && i < pdfNode.pdfs.length ? pdfNode.pdfs[i] : null; },
+  note: (t) => ltoast(t, 4500),   // PDFを閉じたときのお知らせ
   later: {   // PDFの「あとで保存」：削除するページを整理の予定に
     can: () => !!rootName,
     get: (f) => pdel.get(f) || null,
@@ -1652,6 +1718,7 @@ function closePdf() {
 
 function useFiles(files, fromDir) {
   if (busy) return;
+  sheetClose();
   vpath.clear(); gone.clear(); sel.clear(); cuts.clear(); pdel.clear();
   organizing = false; sentOps = ''; selNode = null; exported = null;
   allFiles = files;

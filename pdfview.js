@@ -523,6 +523,7 @@ let editsT = 0;
 const editKey = () => `${(S.name || '').normalize('NFC')}|${BR ? B.size : S.file?.size}`;
 function noteEdits(clear) {
   clearTimeout(editsT);
+  schedulePre();
   const send = () => {
     if (!S.pdf) return;
     const del = [];
@@ -551,13 +552,10 @@ async function offerRestore() {
     toast('画面を読み込み直しました。削除したページはそのままです');
     return;
   }
-  const d = new Date(r.t || Date.now()), when = `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
-  const yes = await modal({ title: '前回の編集を戻しますか？', text: `このPDFは${gone.size}ページを削除したまま、保存せずに閉じています（${when}）。`, buttons: [{ label: '最初から', value: false }, { label: '戻す', value: true, cls: 'pri' }] });
-  if (!S.pdf || yes !== true) { if (yes === false) noteEdits(true); return; }
   S.hist.push({ order: S.order, sel: [...S.sel] });
   S.order = S.order.filter(o => !gone.has(o));
   setDirty(true); rebuild(); thumbs.scrollTop = 0; updateSelUI(); schedule(); noteEdits();
-  toast(`${gone.size}ページの削除を戻しました`, '元に戻す', undo);
+  toast(`前回の削除（${gone.size}ページ）を戻しました`, '最初から', undo, 6000);
 }
 
 /* ---------- export / save ---------- */
@@ -587,6 +585,14 @@ async function pageCount(bytes) {
 }
 async function save() {
   if (!S.pdf) return;
+  if (!BR && !window.claude?.use && pre && pre.k === preKey()) {
+    const file = new File([pre.blob], outName(), { type: 'application/pdf' });
+    if (navigator.canShare?.({ files: [file] })) {
+      toast('「ファイルに保存」→ 元のPDFと同じフォルダ →「置き換える」で上書きされます', null, null, 8000);
+      navigator.share({ files: [file] }).then(() => savedNow('保存しました'), e => { if (e?.name !== 'AbortError') toast('保存できませんでした'); });
+      return;
+    }
+  }
   const n = nPages(), gen = S.gen;
   modal({ title: '書き出し中…', text: `${n}ページのPDFを作っています`, spin: true });
   let blob = null, err = null;
@@ -609,7 +615,7 @@ async function offerSave(blob, name, n) {
   const info = `${name}\n${n}ページ・${mb(blob.size)}`;
   modal({ title: '保存しています…', text: `${info}\n\n元のPDFと同じフォルダに保存して「置き換える」を選ぶと、上書きされます。`, spin: true });
   const r = await saveBlob(blob, name);
-  if (r === 'saved' || r === 'shared') { setDirty(false); noteEdits(true); if (laterOK()) HOST.later.clear(S.file); S.laterMode = false; modal({ title: r === 'shared' ? '完了しました' : '保存しました', text: info, buttons: [{ label: '閉じる', cls: 'pri' }] }); return; }
+  if (r === 'saved' || r === 'shared') { closeModal(null); savedNow('保存しました'); return; }
   const again = await modal({ title: r.title, text: r.text ? `${r.text}\n\n${info}` : info, buttons: r.retry ? [{ label: '閉じる' }, { label: 'もう一度保存', value: 'retry', cls: 'pri' }] : [{ label: '閉じる', cls: 'pri' }] });
   if (again === 'retry') offerSave(blob, name, n);
 }
@@ -855,6 +861,18 @@ function keepLater() {
   if (del.length) HOST.later.set(S.file, del, S.n); else HOST.later.clear(S.file);
   setDirty(false);
   noteEdits(true);   // 「前回の編集を戻す」用の控えは消す（予定の方に入っている）
+  return del.length;
+}
+function flushEdits() {   // 閉じる前に、削除したページの控えをすぐ書く（ふだんは少し待ってから書く）
+  clearTimeout(editsT);
+  if (!S.pdf || BR) return;
+  const del = [];
+  for (let o = 0; o < S.n; o++) if (S.posOf[o] < 0) del.push(o);
+  try {
+    const all = JSON.parse(localStorage.getItem('pdfdel.edits') || '{}');
+    if (del.length) all[editKey()] = { del, n: S.n, t: Date.now() }; else delete all[editKey()];
+    localStorage.setItem('pdfdel.edits', JSON.stringify(all));
+  } catch {}
 }
 function applyLater() {   // 予定に入っているPDFを開いたら、その削除を表示しておく
   S.laterMode = false;
@@ -867,22 +885,27 @@ function applyLater() {   // 予定に入っているPDFを開いたら、その
   S.laterMode = true;
   toast(`あとで保存する予定の削除（${gone.size}ページ）を表示しています`);
 }
-async function leaveOK(label) {
-  if (S.laterMode && laterOK()) { keepLater(); return true; }   // 予定から開いたもの：変えた分も予定に
-  if (!S.dirty) return true;
-  const later = laterOK();
-  const r = await modal({ title: '保存していない削除があります',
-    text: later ? '「あとで保存」にすると、整理の「実行」で、ほかの書き出しとまとめて保存します。' : '閉じても、次にこのPDFを開いたときに戻せます。',
-    buttons: [{ label: 'キャンセル', value: false }, ...(later ? [{ label: 'あとで保存', value: 'later' }] : []), { label, value: true, cls: 'pri' }] });
-  if (r === 'later') { keepLater(); return true; }
-  return r === true;
+/* 閉じる・次へ移るときは聞かない。フォルダから開いたPDFは、削除を「あとで保存」の予定に入れる（整理の「実行」でまとめて保存）。
+   それ以外は、次に開いたときに戻せるように控えておく。どうしたかは短いお知らせで伝える */
+let leaveMsg = '';
+async function leaveOK() {
+  leaveMsg = '';
+  if (laterOK() && (S.laterMode || S.dirty)) {
+    const had = S.laterMode, n = keepLater();
+    if (n && !had) leaveMsg = `「${S.name}」の${n}ページ削除を、あとで保存に入れました（整理の「実行」でまとめて保存）`;
+    return true;
+  }
+  if (S.dirty) { flushEdits(); leaveMsg = '保存していない削除は、次にこのPDFを開くと戻ります'; }
+  return true;
 }
 async function goBack() {
-  if (!(await leaveOK('閉じる'))) return false;
+  if (!(await leaveOK())) return false;
   if (dlgDone || !dlg.hidden) closeModal(null);
+  const msg = leaveMsg;
   closeDoc(); app.classList.add('empty');
   hostEl.hidden = true;
   HOST.onClose();
+  if (msg && HOST.note) HOST.note(msg);
   return true;
 }
 backBtn.addEventListener('click', goBack);
@@ -896,7 +919,8 @@ function slide(x, y, op, ms) {
   work.style.opacity = op >= 1 ? '' : String(op);
 }
 async function goTo(f, d) {   // d: 1 = 次（左へ出ていく）, -1 = 前
-  if (!(await leaveOK('移る'))) { slide(0, 0, 1, 180); return; }
+  if (!(await leaveOK())) { slide(0, 0, 1, 180); return; }
+  const msg = leaveMsg;
   const w = work.clientWidth || innerWidth;
   slide(-d * w, 0, 0, 160); await wait(160);
   if (dlgDone || !dlg.hidden) closeModal(null);
@@ -905,6 +929,7 @@ async function goTo(f, d) {   // d: 1 = 次（左へ出ていく）, -1 = 前
   if (HOST.opened) HOST.opened(f);
   await openFile(f);
   applyLater();
+  if (msg) toast(msg, null, null, 4500);
   void work.offsetWidth;
   slide(0, 0, 1, 200); await wait(200); slide(0, 0, 1, 0);
 }
@@ -955,6 +980,30 @@ thumbs.addEventListener('touchend', async e => {
   await goBack();
   slide(0, 0, 1, 0);
 });
+/* 保存の準備：削除を変えるたびに、少し待ってから書き出しておく。「保存」を押したらすぐ共有シートを出せる */
+let pre = null, preT = 0;
+const preKey = () => S.gen + '|' + S.order.join(',');
+function schedulePre() {
+  clearTimeout(preT);
+  if (pre && pre.k !== preKey()) pre = null;
+  if (!S.pdf || BR || !S.dirty || window.claude?.use) return;
+  const k = preKey();
+  preT = setTimeout(async () => {
+    try {
+      const bytes = await extract();
+      if (!bytes || k !== preKey()) return;
+      const blob = new Blob([bytes], { type: 'application/pdf' });   // 先に写しを取る（ページ数を確かめると、元のデータは pdf.js に渡って空になる）
+      if (await pageCount(bytes) === nPages() && k === preKey()) pre = { k, blob };
+    } catch {}
+  }, 600);
+}
+function savedNow(how) {   // 保存できたあと：予定からも外し、短いお知らせだけ
+  setDirty(false); noteEdits(true); pre = null;
+  if (laterOK()) HOST.later.clear(S.file);
+  S.laterMode = false;
+  toast(how);
+}
+
 /* 上のタイトル：タップで1ページ目へ。下にはらうと一覧へ（どこを読んでいても） */
 const barEl = $('#bar'), ttlEl = $('#ttl');
 ttlEl.addEventListener('click', () => { if (S.pdf) thumbs.scrollTo({ top: 0, behavior: 'smooth' }); });
