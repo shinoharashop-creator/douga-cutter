@@ -1376,10 +1376,11 @@ function saveExports(ui) {
 }
 function sendOps(have) {   // Scriptableへ渡す内容：書き出したファイルの置き換え → 移動 → 削除。have：予定の印 → 書き出したファイルの名前
   const ops = opsList(), out = [];
-  for (const o of ops) if ((o.op === 'cut' || o.op === 'pages') && have.has(sigOf(o))) out.push({ op: 'put', name: have.get(sigOf(o)), path: o.path });
-  for (const o of ops) if (o.op === 'mv') out.push({ op: 'mv', path: o.path, to: o.to, name: o.name });
-  for (const o of ops) if (o.op === 'del') out.push({ op: 'del', path: o.path });
-  for (const o of ops) if (o.op === 'tmp') out.push({ op: 'tmp', path: o.path });
+  const seen = (o) => ({ size: o.f.size, mt: o.f.lastModified });   // このアプリで見たときの大きさと日時（Scriptableが同じファイルか確かめる）
+  for (const o of ops) if ((o.op === 'cut' || o.op === 'pages') && have.has(sigOf(o))) out.push({ op: 'put', name: have.get(sigOf(o)), path: o.path, ...seen(o) });
+  for (const o of ops) if (o.op === 'mv') out.push({ op: 'mv', path: o.path, to: o.to, name: o.name, ...seen(o) });
+  for (const o of ops) if (o.op === 'del') out.push({ op: 'del', path: o.path, ...seen(o) });
+  for (const o of ops) if (o.op === 'tmp') out.push({ op: 'tmp', path: o.path, ...seen(o) });
   return out;
 }
 const exportedMap = () => new Map(((exported && exported.items) || []).map((x) => [x.sig, x.name]));
