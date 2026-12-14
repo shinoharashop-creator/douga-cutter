@@ -57,6 +57,7 @@ svg{display:block}
 <header class="bar" id="barLib" hidden>
   <button class="ib" id="upBtn" aria-label="ひとつ上のフォルダへ" title="ひとつ上のフォルダへ"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5.5 8.5 12l6.5 6.5"/></svg></button>
   <nav class="path" id="libPath" aria-label="今いるフォルダ"></nav>
+  <button class="ib" id="sortBtn" aria-label="並び替え" title="並び替え" hidden><svg class="ic" viewBox="0 0 24 24"><path d="M7.5 19V5M4 8.5 7.5 5 11 8.5M16.5 5v14M13 15.5l3.5 3.5 3.5-3.5"/></svg></button>
   <button class="ib" id="orgBtn" aria-label="選んで移動・削除" title="選んで移動・削除" hidden><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="m8.3 12.3 2.5 2.5 4.9-5.3"/></svg></button>
   <label class="ib" for="dirIn" role="button" tabindex="0" aria-label="別のフォルダを開く" title="別のフォルダを開く"><svg class="ic" viewBox="0 0 24 24"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.2h8.5A1.5 1.5 0 0 1 21 9.7v7.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg></label>
   <label class="ib" for="fileIn" role="button" tabindex="0" aria-label="ファイルを選ぶ" title="ファイルを選ぶ"><svg class="ic" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M7.5 5v14M16.5 5v14M3.5 9.5h4M3.5 14.5h4M16.5 9.5h4M16.5 14.5h4"/></svg></label>
@@ -165,7 +166,14 @@ body.hasbar .items{padding-bottom:96px}
 .panel footer .btn{flex:1}
 .newf{display:flex;gap:8px;margin:4px 0 8px}
 .newf input{flex:1;min-width:0;height:42px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#000;color:var(--ink);font:inherit}
-.frow{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 10px;border:0;border-radius:10px;background:none;color:var(--ink);text-align:left;cursor:pointer}
+.frow{position:relative;display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 10px;border:0;border-radius:10px;background:none;color:var(--ink);text-align:left;cursor:pointer;overflow:hidden}
+.frow>.ic,.frow>.fnm{position:relative;z-index:1}
+.frow .fnm{flex:1;min-width:0;text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.9)}
+.frow .mths{position:absolute;top:3px;right:4px;bottom:3px;display:flex;flex-direction:row-reverse;gap:2px;max-width:72%;overflow:hidden;pointer-events:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 44px);mask-image:linear-gradient(90deg,transparent,#000 44px)}
+.frow .mths .th{flex:none;height:100%;border-radius:3px;background:#1b1f26 center/cover no-repeat;opacity:.85}
+.frow:disabled .mths{opacity:.45}
+.frow.hit{background:rgba(78,163,255,.14);box-shadow:inset 3px 0 0 var(--keep)}
+.frow.hit .fnm{font-weight:700}
 .frow:not(:disabled):active{background:var(--card2)}
 .frow:disabled{color:var(--mute);cursor:default}
 .frow .ic{flex:none;width:20px;height:20px;color:var(--keep)}
@@ -176,6 +184,9 @@ body.hasbar .items{padding-bottom:96px}
 .oprow.mv .opk{background:rgba(78,163,255,.18);color:var(--keep)}
 .opt{flex:1;min-width:0;overflow-wrap:anywhere}
 .oprow .ib{width:40px;height:40px;color:var(--mute)}
+.srow{display:flex;align-items:center;gap:8px;min-height:52px;padding:4px 2px;border-bottom:1px solid var(--line)}
+.srow .sk{flex:1;min-width:0;font-size:15px}
+.srow .btn{min-width:88px}
 .ohelp{margin:12px 4px 0;color:var(--mute);font-size:13px;line-height:1.55}
 .ohelp b{color:var(--ink);font-weight:600}
 .ltoast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));z-index:50;transform:translate(-50%,10px);width:max-content;max-width:calc(100% - 24px);padding:9px 14px;border-radius:12px;background:rgba(40,44,52,.97);color:#fff;font-size:14px;line-height:1.45;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
@@ -683,6 +694,7 @@ function playAt(node, i) {
   if (!node || i < 0 || i >= node.vids.length) return;
   playNode = node;
   playIdx = i;
+  markSeen(node.vids[i]);
   setMode('play');
   updateNav();
   openFile(node.vids[i]);
@@ -741,6 +753,16 @@ function buildLib(files, fromDir, keepEmpty) {
       node.bytes += f.size;
     }
   }
+  /* フォルダの日付：中の動画とPDFのいちばん新しい更新日（フォルダそのものの日付はブラウザから見えない） */
+  for (const f of media) {
+    let node = root;
+    node.mt = Math.max(node.mt || 0, f.lastModified);
+    for (const part of relOf(f).split('/').slice(0, -1)) {
+      node = node.dirs.find((d) => d.name === part);
+      if (!node) break;
+      node.mt = Math.max(node.mt || 0, f.lastModified);
+    }
+  }
   if (!root.vids.length && !root.pdfs.length && root.dirs.length === 1) { root = root.dirs[0]; root.parent = null; }
   if (!root.name) root.name = rootName || '選んだファイル';
   const fin = (d) => {
@@ -754,8 +776,238 @@ function buildLib(files, fromDir, keepEmpty) {
     for (const c of d.dirs) { fin(c); d.n += c.n; d.np += c.np; }
   };
   fin(root);
+  sortTree(root);
   return { root, count: media.length, list: fromDir || media.length > 1 };
 }
+
+/* ---------- 並び替え ----------
+   名前・サイズ・更新日・作成日・長さ（動画の長さ、PDFのページ数）・最近開いた順。上のバーのボタンで選び、覚えておく。
+   作成日：ブラウザからはファイルの作成日が見えないので、ファイルの中に記録された日時（動画は撮影・書き出しの日時、
+   PDFは作成日時）。記録がなければ更新日。フォルダは中のファイルから（日付はいちばん新しいもの、長さは数）。
+   並べた順は、一覧・フォルダの帯・前後のファイルへの移動（スワイプや次の動画）で同じ */
+const SORTS = [
+  { k: 'name', label: '名前', opts: [['A→Z', false], ['Z→A', true]] },
+  { k: 'size', label: 'サイズ', opts: [['大きい順', true], ['小さい順', false]] },
+  { k: 'mtime', label: '更新日', opts: [['新しい順', true], ['古い順', false]] },
+  { k: 'ctime', label: '作成日', opts: [['新しい順', true], ['古い順', false]] },
+  { k: 'len', label: '長さ・ページ数', opts: [['長い順', true], ['短い順', false]] },
+  { k: 'seen', label: '最近開いた', opts: [['新しい順', true]] },
+];
+let sortBy = (() => {
+  try {
+    const v = JSON.parse(localStorage.getItem('vc-sort') || 'null');
+    if (v && SORTS.some((x) => x.k === v.k)) return { k: v.k, desc: !!v.desc };
+  } catch (e) {}
+  return { k: 'name', desc: false };
+})();
+const sortLabel = () => { const x = SORTS.find((y) => y.k === sortBy.k); const o = x.opts.find((y) => y[1] === sortBy.desc) || x.opts[0]; return x.label + '（' + o[0] + '）'; };
+/* 最近開いたもの：フォルダの中の場所ごとに、開いた時刻 */
+let seenMap = null;
+const seenKey = () => 'vc-seen|' + rootName;
+function seenLoad() {
+  if (!seenMap) { try { seenMap = JSON.parse(localStorage.getItem(seenKey()) || '{}') || {}; } catch (e) { seenMap = {}; } }
+  return seenMap;
+}
+function markSeen(f) {
+  if (!rootName || !f) return;
+  const m = seenLoad();
+  m[inRoot(origOf(f))] = Date.now();
+  const ks = Object.keys(m);
+  if (ks.length > 3000) ks.sort((a, b) => m[a] - m[b]).slice(0, ks.length - 3000).forEach((k) => delete m[k]);
+  try { localStorage.setItem(seenKey(), JSON.stringify(m)); } catch (e) {}
+}
+/* ファイルの中に記録された作成日時と長さ（読んだものは端末にも残す） */
+const metaCache = new Map();   // keyOf(f) → { ct, dur, pages }
+const metaKey = (f) => TKEY_V + 'meta|' + f.name + '|' + f.size + '|' + f.lastModified;
+const tag4 = (dv, o) => String.fromCharCode(dv.getUint8(o), dv.getUint8(o + 1), dv.getUint8(o + 2), dv.getUint8(o + 3));
+const bytesAt = async (f, a, b) => new DataView(await f.slice(a, Math.min(b, f.size)).arrayBuffer());
+async function mp4Meta(f) {   // MP4・MOV：いちばん上の箱を順にたどって moov の中の mvhd（作成日時・長さ）
+  let off = 0;
+  for (let i = 0; i < 200 && off + 8 <= f.size; i++) {
+    const h = await bytesAt(f, off, off + 16);
+    if (h.byteLength < 8) break;
+    let len = h.getUint32(0), hdr = 8;
+    const type = tag4(h, 4);
+    if (len === 1 && h.byteLength >= 16) { len = h.getUint32(8) * 4294967296 + h.getUint32(12); hdr = 16; }
+    else if (len === 0) len = f.size - off;
+    if (len < hdr) break;
+    if (type === 'moov') {
+      let p = off + hdr;
+      const end = Math.min(f.size, off + len);
+      for (let j = 0; j < 64 && p + 8 <= end; j++) {
+        const c = await bytesAt(f, p, p + 8);
+        const cl = c.getUint32(0), ct = tag4(c, 4);
+        if (ct === 'mvhd') {
+          const b = await bytesAt(f, p + 8, p + 40);
+          if (b.byteLength < 20) return {};
+          const v1 = b.getUint8(0) === 1 && b.byteLength >= 32;
+          const made = v1 ? b.getUint32(4) * 4294967296 + b.getUint32(8) : b.getUint32(4);
+          const ts = v1 ? b.getUint32(20) : b.getUint32(12);
+          const du = v1 ? b.getUint32(24) * 4294967296 + b.getUint32(28) : b.getUint32(16);
+          const ms = (made - 2082844800) * 1000;   // 1904年1月1日からの秒
+          return { ct: ms > 0 && ms < Date.now() + 864e5 ? ms : 0, dur: ts ? du / ts : 0 };
+        }
+        if (cl < 8) break;
+        p += cl;
+      }
+      return {};
+    }
+    off += len;
+  }
+  return {};
+}
+function pdfDate(m) {   // D:YYYYMMDDHHmmSS+HH'mm'
+  const n = (i, d) => (m[i] ? +m[i] : d);
+  const y = +m[1], mo = n(2, 1) - 1, d = n(3, 1), h = n(4, 0), mi = n(5, 0), se = n(6, 0);
+  if (!m[7]) return new Date(y, mo, d, h, mi, se).getTime();
+  const off = m[7] === 'Z' || m[7] === 'z' ? 0 : (m[7] === '-' ? -1 : 1) * (n(8, 0) * 60 + n(9, 0));
+  return Date.UTC(y, mo, d, h, mi, se) - off * 60000;
+}
+async function pdfMeta(f) {   // PDF：最初と最後の 64KB から作成日時（/CreationDate か xmp:CreateDate）とページ数（/Count）
+  const N = 65536, dec = new TextDecoder('latin1');
+  const head = dec.decode(await f.slice(0, Math.min(N, f.size)).arrayBuffer());
+  const tail = f.size > N ? dec.decode(await f.slice(Math.max(N, f.size - N)).arrayBuffer()) : '';
+  const t = head + '\n' + tail;
+  let ct = 0, str = null;
+  const lit = /\/CreationDate\s*\(((?:\\[^]|[^\\)]){0,120})\)/.exec(t);   // (D:…)。\072 のような書き方も読む
+  if (lit) str = lit[1].replace(/\\([0-7]{1,3}|[^])/g, (_, c) => (/^[0-7]+$/.test(c) ? String.fromCharCode(parseInt(c, 8)) : c));
+  else {
+    const hex = /\/CreationDate\s*<([0-9A-Fa-f\s]{4,400})>/.exec(t);   // <FEFF…>（UTF-16）や <443A…>
+    if (hex) {
+      const hx = hex[1].replace(/\s+/g, '');
+      const b = []; for (let i = 0; i + 1 < hx.length; i += 2) b.push(parseInt(hx.slice(i, i + 2), 16));
+      str = b[0] === 0xfe && b[1] === 0xff ? String.fromCharCode(...b.slice(2).map((v, i, a) => (i % 2 ? -1 : (v << 8) | a[i + 1])).filter((v) => v >= 0)) : String.fromCharCode(...b);
+    }
+  }
+  const m = str && /D:(\d{4})(\d{2})?(\d{2})?(\d{2})?(\d{2})?(\d{2})?\s*([Zz+\-])?\s*(\d{2})?'?\s*(\d{2})?/.exec(str);
+  if (m) ct = pdfDate(m);
+  else {
+    const x = /<xmp:CreateDate>\s*([0-9]{4}-[0-9]{2}-[0-9]{2}(?:T[0-9:.]+(?:Z|[+\-][0-9]{2}:[0-9]{2})?)?)/.exec(t);
+    if (x) ct = Date.parse(x[1]) || 0;
+  }
+  if (!(ct > 0 && ct < Date.now() + 864e5)) ct = 0;
+  let pages = 0;
+  for (const c of t.matchAll(/\/Type\s*\/Pages\b[^]{0,300}?\/Count\s+(\d+)|\/Count\s+(\d+)[^]{0,300}?\/Type\s*\/Pages\b/g)) pages = Math.max(pages, +(c[1] || c[2]));
+  if (!pages) {   // 一覧のタイルを作ったときに数えたページ数
+    const r = thumbCache.get(TKEY_V + 'tile|' + f.name + '|' + f.size + '|' + f.lastModified) || await TDB.get(TKEY_V + 'tile|' + f.name + '|' + f.size + '|' + f.lastModified);
+    if (r && r.pages) pages = r.pages;
+  }
+  return { ct, pages };
+}
+async function readMeta(f) {
+  const k = metaKey(f);
+  const rec = await TDB.get(k);
+  if (rec && rec.meta) return { ct: rec.ct || 0, dur: rec.dur || 0, pages: rec.pages || 0 };
+  let m = {};
+  try { m = isPdf(f) ? await pdfMeta(f) : /\.(mp4|m4v|mov|qt|3gp|3g2)$/i.test(f.name) ? await mp4Meta(f) : {}; } catch (e) { m = {}; }
+  if (!m.dur && !isPdf(f)) {   // ほかの動画は、一覧の絵を作ったときに分かった長さ
+    const r = thumbCache.get(TKEY_V + 'video|' + f.name + '|' + f.size + '|' + f.lastModified);
+    if (r && r.dur) m.dur = r.dur;
+  }
+  const out = { ct: m.ct || 0, dur: m.dur || 0, pages: m.pages || 0 };
+  TDB.put({ k, at: Date.now(), blob: null, meta: true, ...out });
+  return out;
+}
+const needsMeta = () => sortBy.k === 'ctime' || sortBy.k === 'len';
+const fileVal = {
+  name: null,
+  size: (f) => f.size,
+  mtime: (f) => f.lastModified,
+  ctime: (f) => { const m = metaCache.get(keyOf(f)); return (m && m.ct) || f.lastModified; },
+  len: (f) => { const m = metaCache.get(keyOf(f)); return m ? (isPdf(f) ? m.pages : m.dur) || 0 : 0; },
+  seen: (f) => seenLoad()[inRoot(origOf(f))] || 0,
+};
+const dirVal = {
+  name: null,
+  size: (d) => d.bytes,
+  mtime: (d) => d.mt || 0,
+  ctime: (d) => d.mt || 0,
+  len: (d) => d.n + d.np,
+  seen: (d) => d.seen || 0,
+};
+function cmpBy(val, desc) {   // 分からないもの（0）は後ろ。同じなら名前の順
+  return (x, y) => {
+    if (val) {
+      const a = val(x), b = val(y);
+      if (!a !== !b) return a ? -1 : 1;
+      if (a !== b) return desc ? b - a : a - b;
+    }
+    const c = coll.compare(x.name, y.name);
+    return !val && desc ? -c : c;
+  };
+}
+function sortNode(d) {
+  const fc = cmpBy(fileVal[sortBy.k], sortBy.desc), dc = cmpBy(dirVal[sortBy.k], sortBy.desc);
+  d.dirs.sort(dc);
+  d.vids.sort(fc);
+  d.pdfs.sort(fc);
+  d.items = d.vids.map((f) => ({ f, pdf: false })).concat(d.pdfs.map((f) => ({ f, pdf: true })));
+  d.strip = null;
+}
+function sortTree(root) {
+  if (sortBy.k === 'seen') {   // フォルダの「最近開いた」：中でいちばん最近開いたもの
+    const up = (d) => { let t = 0; for (const f of d.vids.concat(d.pdfs)) t = Math.max(t, fileVal.seen(f)); for (const c of d.dirs) t = Math.max(t, up(c)); d.seen = t; return t; };
+    up(root);
+  }
+  const walk = (d) => { sortNode(d); d.dirs.forEach(walk); };
+  walk(root);
+}
+/* 作成日・長さで並べるとき：いま見ているフォルダのファイルの中身を少しずつ読み、読み終わったら並べ直す */
+let metaRun = 0;
+async function ensureMeta(node) {
+  if (!needsMeta() || !node) return;
+  const need = node.vids.concat(node.pdfs).filter((f) => !metaCache.has(keyOf(f)));
+  if (!need.length) return;
+  const run = ++metaRun, key = sortBy.k, total = need.length, t0 = performance.now();
+  let done = 0;
+  const worker = async () => {
+    while (need.length && run === metaRun) {
+      const f = need.shift();
+      metaCache.set(keyOf(f), await readMeta(f));
+      done++;
+      if (performance.now() - t0 > 700 && done < total) ltoast('並べ替えています… ' + done + ' / ' + total, 1500);
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  if (run !== metaRun || sortBy.k !== key || cwd !== node || mode !== 'lib' || !$('sheet').hidden) return;
+  const y = window.scrollY;
+  sortNode(node);
+  renderLib(y);
+}
+function openSortSheet() {
+  const box = sheetOpen('並び替え');
+  for (const x of SORTS) {
+    const r = document.createElement('div');
+    r.className = 'srow';
+    r.innerHTML = '<span class="sk"></span>';
+    r.querySelector('.sk').textContent = x.label;
+    for (const [lab, desc] of x.opts) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      const on = sortBy.k === x.k && sortBy.desc === desc;
+      b.className = 'btn sm' + (on ? ' primary' : '');
+      b.textContent = lab;
+      if (on) b.setAttribute('aria-pressed', 'true');
+      b.addEventListener('click', () => setSort(x.k, desc));
+      r.appendChild(b);
+    }
+    box.appendChild(r);
+  }
+  const help = document.createElement('p');
+  help.className = 'ohelp';
+  help.textContent = '作成日は、ファイルの中に記録された日時です（動画は撮影や書き出しの日時、PDFは作った日時）。記録がないものは更新日で並べます。フォルダは中のファイルで並べます（日付はいちばん新しいもの、長さは数）。';
+  box.appendChild(help);
+}
+function setSort(k, desc) {
+  sortBy = { k, desc };
+  try { localStorage.setItem('vc-sort', JSON.stringify(sortBy)); } catch (e) {}
+  sheetClose();
+  if (!lib) return;
+  sortTree(lib.root);
+  renderLib(0);
+  ltoast(sortLabel() + 'で並べました', 1800);
+}
+$('sortBtn').addEventListener('click', openSortSheet);
 /* フォルダの帯に並べるもの：そのフォルダの動画とPDF（一覧と同じ順）、続けてサブフォルダの中身を順に。横にスクロールして全部見られる */
 const STRIP_CAP = 500;
 function stripOf(d) {
@@ -806,6 +1058,7 @@ function renderLib(keepY) {
   });
   path.scrollLeft = path.scrollWidth;
   $('upBtn').disabled = !node.parent;
+  if (sortBy.k === 'seen' && lib) sortTree(lib.root);   // 開いたものが前に来る
   const ul = $('libItems');
   ul.textContent = '';
   waitQ.clear();
@@ -871,6 +1124,7 @@ function renderLib(keepY) {
   }
   upFrom = null;
   updateOrgUI();
+  if (needsMeta()) ensureMeta(node);
   if (keepY != null) window.scrollTo(0, keepY);
   else if (lastEl) lastEl.scrollIntoView({ block: 'center' });
   else if (upEl) upEl.scrollIntoView({ block: 'center' });   // 上に戻ったときは、いま出てきたフォルダの所
@@ -1039,6 +1293,7 @@ function updateOrgUI() {
   const inLib = mode === 'lib';
   $('edge').hidden = !inLib;
   $('orgBtn').hidden = !(inLib && libFromDir);
+  $('sortBtn').hidden = !inLib;
   $('orgBtn').classList.toggle('on', organizing);
   $('orgBtn').setAttribute('aria-pressed', String(organizing));
   body.classList.toggle('organizing', organizing && inLib);
@@ -1092,6 +1347,7 @@ $('orgMv').addEventListener('click', () => { if (sel.size) openMoveSheet(); });
 
 /* 下から出るシート：移動先のフォルダ選び、整理の内容 */
 function sheetOpen(title) {
+  for (const sp of $('sheetB').querySelectorAll('.th')) { tio.unobserve(sp); waitQ.delete(sp); }
   $('ltoast').classList.remove('on');
   $('sheetT').textContent = title;
   $('sheetB').textContent = '';
@@ -1099,7 +1355,10 @@ function sheetOpen(title) {
   $('sheet').hidden = false;
   return $('sheetB');
 }
-const sheetClose = () => { $('sheet').hidden = true; };
+const sheetClose = () => {
+  $('sheet').hidden = true;
+  for (const sp of $('sheetB').querySelectorAll('.th')) { tio.unobserve(sp); waitQ.delete(sp); }
+};
 $('sheetX').addEventListener('click', sheetClose);
 $('sheet').addEventListener('click', (e) => { if (e.target === $('sheet')) sheetClose(); });
 const sheetBtn = (label, cls, fn) => {
@@ -1125,19 +1384,64 @@ function openMoveSheet() {
   };
   $('nfGo').addEventListener('click', go);
   $('nfName').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  const hit = nameHits([...sel].map((f) => f.name));
+  let first = null, firstN = 0;
   const walk = (d, depth) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'frow';
     b.style.paddingLeft = (10 + depth * 18) + 'px';
-    b.innerHTML = SVG_FOLDER + '<span></span>';
-    b.querySelector('span').textContent = d.name + (d === cwd ? '（いまのフォルダ）' : '');
+    b.innerHTML = '<span class="mths" aria-hidden="true"></span>' + SVG_FOLDER + '<span class="fnm"></span>';
+    b.querySelector('.fnm').textContent = d.name + (d === cwd ? '（いまのフォルダ）' : '');
     b.disabled = d === cwd;
+    const n = d !== cwd && d !== lib.root ? hit(d.name) : 0;
+    if (n) { b.classList.add('hit'); if (n > firstN) { first = b; firstN = n; } }   // 目立たせるのは合うもの全部、最初に見せるのはいちばん合うもの
+    miniThumbs(b.querySelector('.mths'), d);
     b.addEventListener('click', () => moveSel(pathOf(d)));
     box.appendChild(b);
     for (const c of d.dirs) walk(c, depth + 1);
   };
   walk(lib.root, 0);
+  if (first) requestAnimationFrame(() => {   // 名前が合うフォルダが見えるところから
+    const r = first.getBoundingClientRect(), rb = box.getBoundingClientRect();
+    box.scrollTop += r.top - rb.top - (box.clientHeight - r.height) / 2;
+  });
+}
+/* 移動先のフォルダの小さな絵：中のファイルを右から数枚だけ（スクロールしない）。見えた行から、一覧と同じ絵を使って出す */
+const MINI_H = 38;
+function miniThumbs(box, d) {
+  for (const f of stripOf(d).slice(0, 5)) {
+    const sp = document.createElement('span');
+    sp.className = 'th';
+    sp._f = f;
+    sp._kind = slotKind(f);
+    sp._h = MINI_H;
+    const res = thumbCache.get(thumbKey(sp));
+    sp.style.width = Math.round(MINI_H * ((res && res.ar) || (sp._kind === 'p1' ? 0.707 : 16 / 9))) + 'px';
+    if (res) paintSlot(sp, res); else tio.observe(sp);
+    box.appendChild(sp);
+  }
+}
+/* 名前が部分的に合うか：フォルダの名前がファイルの名前の中にある、ファイルの名前がフォルダの名前の中にある、
+   または区切った言葉（英数字は3文字以上、ほかは2文字以上。1〜2桁の数字は使わない）が同じ */
+const normName = (x) => String(x).normalize('NFKC').toLowerCase();
+const flat = (x) => normName(x).replace(/[\s_\-‐–—・.,、。()（）\[\]【】{}「」『』〈〉《》'"!?#&+=~:;|\/\\]+/g, '');
+const words = (x) => normName(x).split(/[\s_\-‐–—・.,、。()（）\[\]【】{}「」『』〈〉《》'"!?#&+=~:;|\/\\]+/)
+  .filter((w) => w && !/^\d{1,2}$/.test(w) && (/^[a-z0-9]+$/.test(w) ? w.length >= 3 : w.length >= 2));
+function nameHits(names) {   // 合う度合い（合った部分の長さ）。0 は合わない
+  const files = names.map((n) => { const stem = n.replace(/\.[^.]+$/, ''); return { flat: flat(stem), words: new Set(words(stem)) }; });
+  const enough = (x) => x.length >= (/^[a-z0-9]+$/.test(x) ? 3 : 2);   // 英数字だけなら3文字から（「01」が何にでも合わないように）
+  return (dirName) => {
+    const df = flat(dirName), dw = words(dirName);
+    let best = 0;
+    for (const x of files) {
+      if (df && df === x.flat) best = Math.max(best, df.length + 100);
+      else if (enough(df) && x.flat.includes(df)) best = Math.max(best, df.length);
+      else if (enough(x.flat) && df.includes(x.flat)) best = Math.max(best, x.flat.length);
+      for (const w of dw) if (x.words.has(w)) best = Math.max(best, w.length);
+    }
+    return best;
+  };
 }
 function freeName(name, taken) {   // 同じ名前があれば「名前 2.拡張子」のように
   if (!taken.has(name)) return name;
@@ -1582,7 +1886,7 @@ function fillStrip(row) {
   requestAnimationFrame(() => updFade(box));
 }
 function paintSlot(sp, res) {
-  if (res.ar) sp.style.width = Math.round(STRIP_H * res.ar) + 'px';
+  if (res.ar) sp.style.width = Math.round((sp._h || STRIP_H) * res.ar) + 'px';
   if (res.img) sp.style.backgroundImage = 'url("' + res.img + '")';
   const box = sp.parentElement;
   if (box) updFade(box);
@@ -1810,13 +2114,14 @@ const pv = window.PdfView ? window.PdfView({
     set: (f, del, n) => { if (allFiles.includes(f)) { pdel.set(f, { del, n }); saveOps(); } },
     clear: (f) => { if (pdel.delete(f)) saveOps(); },
   },
-  opened: (f) => { if (pdfNode) pdfIdx = pdfNode.pdfs.indexOf(f); lastKey = keyOf(f); },
+  opened: (f) => { if (pdfNode) pdfIdx = pdfNode.pdfs.indexOf(f); lastKey = keyOf(f); markSeen(f); },
 }) : null;
 function openPdf(f) {
   if (!pv || busy) return;
   pdfNode = cwd || (lib && lib.root) || null;
   pdfIdx = pdfNode ? pdfNode.pdfs.indexOf(f) : -1;
   lastKey = keyOf(f);
+  markSeen(f);
   setMode('pdf');
   pv.open(f).catch(() => {});
 }
@@ -1829,7 +2134,7 @@ function useFiles(files, fromDir) {
   if (busy) return;
   sheetClose();
   vpath.clear(); gone.clear(); sel.clear(); cuts.clear(); pdel.clear(); strays = new Set();
-  organizing = false; sentOps = ''; selNode = null; exported = null; handedAt = 0;
+  organizing = false; sentOps = ''; selNode = null; exported = null; handedAt = 0; seenMap = null;
   allFiles = files;
   libFromDir = !!fromDir;
   rootName = fromDir && files.length ? origOf(files[0]).split('/')[0] : '';
