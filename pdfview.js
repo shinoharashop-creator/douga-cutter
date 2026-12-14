@@ -852,7 +852,11 @@ function setView(on) {
   }
   updateSelUI(); schedule();
 }
-editTgl.addEventListener('click', () => { if (S.pdf) setView(!S.view); });
+editTgl.addEventListener('click', () => {
+  if (!S.pdf) return;
+  if (!S.view && laterOK() && (S.dirty || S.laterMode)) { saveLater(); return; }   // フォルダの中では「完了」で、あとで保存に入れて閉じる
+  setView(!S.view);
+});
 /* あとで保存：削除したページを、動画カッターの整理の予定に入れる（整理の「実行」でまとめて保存） */
 const laterOK = () => !!(HOST.later && HOST.later.can() && S.file);
 function keepLater() {
@@ -866,9 +870,12 @@ function keepLater() {
 /* フォルダから開いたPDFの「あとで保存」：共有シートも確認も出さず、削除を整理の予定に入れるだけ */
 function saveLater() {
   if (!S.pdf) return;
+  const was = S.laterMode, changed = S.dirty || !was;
   const n = keepLater();
   S.laterMode = n > 0;
-  toast(n ? `${n}ページの削除を、あとで保存に入れました（整理の「実行」でまとめて保存）` : 'あとで保存の予定から外しました', null, null, 3500);
+  if (changed && n) toast(`${n}ページの削除を、あとで保存に入れました（整理の「実行」でまとめて保存）`, null, null, 3500);
+  else if (changed && was) toast('あとで保存の予定から外しました', null, null, 3500);
+  if (!S.view) setView(true);   // 保存したら編集を閉じる
 }
 function syncSaveLabel() { saveBtn.textContent = laterOK() ? 'あとで保存' : '保存'; }
 function flushEdits() {   // 閉じる前に、削除したページの控えをすぐ書く（ふだんは少し待ってから書く）

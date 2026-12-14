@@ -151,6 +151,8 @@ body.organizing .ck{display:block}
 .tbtn .ic{width:21px;height:21px}
 .tbtn.del{color:var(--cut)}
 #orgBar .tbtn{padding:0 8px}
+#orgBar .tbtn.icb{flex-direction:column;justify-content:center;gap:1px;height:46px;min-width:44px;padding:0 4px;font-size:10.5px;line-height:1.1}
+#orgBar .tbtn.icb .ic{width:22px;height:22px}
 .orgn{flex:1;text-align:center;color:var(--mute);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pendt{flex:1;display:flex;align-items:center;gap:4px;min-height:40px;padding:0 4px;border:0;background:none;color:var(--ink);text-align:left;font-size:14px;cursor:pointer}
 .pendt span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -181,6 +183,13 @@ body.hasbar .items{padding-bottom:96px}
 .fadd .ic{width:22px;height:22px}
 .fadd[aria-expanded="true"]{background:var(--keep);color:var(--keep-ink)}
 .newf.sub{margin:2px 0 6px}
+.mlist{display:flex;flex-direction:column;gap:2px;margin:2px 0 10px}
+.mrow{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 4px 0 8px;border-radius:10px;background:var(--card)}
+.mrow .mi{flex:none;width:22px;color:var(--keep);font-weight:700;font-variant-numeric:tabular-nums}
+.mrow .mn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ib.sm{width:38px;height:38px}
+.mck{display:flex;align-items:center;gap:10px;min-height:44px;margin:4px 2px;font-size:15px}
+.mck input{width:22px;height:22px;accent-color:var(--keep)}
 .frow .mvtag{position:relative;z-index:1}
 .frow.hit .fnm{font-weight:700}
 .frow:not(:disabled):active{background:var(--card2)}
@@ -207,10 +216,11 @@ body.hasbar .items{padding-bottom:96px}
 <div class="orgbar" id="orgBar" hidden>
   <button class="tbtn" id="orgDone">完了</button>
   <span class="orgn" id="orgN"></span>
-  <button class="tbtn" id="orgAll">すべて</button>
-  <button class="tbtn icb" id="orgNew" aria-label="新しいフォルダ" title="新しいフォルダ"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.2h8.5A1.5 1.5 0 0 1 21 9.7v7.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 10.8v5.4M9.3 13.5h5.4"/></svg></button>
-  <button class="tbtn icb" id="orgMv"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.2h8.5A1.5 1.5 0 0 1 21 9.7v7.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M10 13.5h6M13.5 11l2.5 2.5-2.5 2.5"/></svg>移動</button>
-  <button class="tbtn icb del" id="orgDel"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.6h5V7M6.8 7l.9 12.4h8.6l.9-12.4"/></svg>削除</button>
+  <button class="tbtn icb" id="orgAll"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="13" height="13" rx="2.5"/><path d="M7.5 10.2 9.6 12.3 13.4 8.3M20.5 8v10a2.5 2.5 0 0 1-2.5 2.5H8"/></svg><span>すべて</span></button>
+  <button class="tbtn icb" id="orgNew" title="新しいフォルダ"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.2h8.5A1.5 1.5 0 0 1 21 9.7v7.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 10.8v5.4M9.3 13.5h5.4"/></svg><span>フォルダ</span></button>
+  <button class="tbtn icb" id="orgMerge" title="PDFを結合" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3.5h5.5v7H4zM14.5 3.5H20v7h-5.5z"/><path d="M6.8 10.5v2.3h10.4v-2.3M12 12.8v7.7M9.2 17.8l2.8 2.7 2.8-2.7"/></svg><span>結合</span></button>
+  <button class="tbtn icb" id="orgMv"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.2h8.5A1.5 1.5 0 0 1 21 9.7v7.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M10 13.5h6M13.5 11l2.5 2.5-2.5 2.5"/></svg><span>移動</span></button>
+  <button class="tbtn icb del" id="orgDel"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.6h5V7M6.8 7l.9 12.4h8.6l.9-12.4"/></svg><span>削除</span></button>
 </div>
 <div class="orgbar" id="pendBar" hidden>
   <button class="pendt" id="pendOpen"><span id="pendT"></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg></button>
@@ -367,6 +377,7 @@ const cuts = new Map(), pdel = new Map();   // あとで書き出す：動画は
 let exported = null;                         // まとめて書き出したもの（保存先で探す名前）
 let strays = new Set();                      // 書き出しの一時ファイルの残り（次の実行で片付ける）
 const newDirs = new Set();                   // 作る予定のフォルダ（開いたフォルダの中での場所）
+const merges = [];                           // 結合の予定：{ path（できるファイルの場所）, files（元のPDF、順番どおり）, del（元を消す） }
 let handedAt = 0;                            // Scriptableに渡したのに、開き直しても元のままだった書き出し（渡した時刻）
 let allFiles = [], libFromDir = false, rootName = '', organizing = false, selNode = null, sentOps = '';
 const marksBy = new Map();
@@ -596,9 +607,22 @@ function setEditing(on) {
   render();
 }
 $('editBtn').addEventListener('click', () => {
+  if (editing) keepCutLater(false);   // 閉じるとき：区間を「あとで書き出す」に
   setEditing(!editing);
   if (!editing && file && v.paused) v.play().catch(() => {});
 });
+/* フォルダから開いた動画の区間を「あとで書き出す」予定にする（変わったときだけ）。区間をなくしたら予定から外す。
+   「今すぐ書き出す」で書き出した区間は、置き換えの予定にはしない */
+function keepCutLater(fromList) {
+  if (!rootName || !file || busy || !$('result').hidden) return false;
+  const now = segs.length ? mergedRanges(segs) : null, had = cuts.get(file) || null;
+  if (JSON.stringify(now) === JSON.stringify(had)) return false;
+  if (now) cuts.set(file, now); else cuts.delete(file);
+  saveOps();
+  const msg = now ? 'あとで書き出す予定に入れました' : '書き出しの予定から外しました';
+  if (fromList) ltoast('「' + titleOf(file) + '」を、' + msg, 3000); else flash(msg);
+  return true;
+}
 
 /* ---------- 再生位置の帯（コマを並べたシークバー） ---------- */
 async function buildThumbs() {
@@ -1116,7 +1140,7 @@ function renderLib(keepY) {
     b._f = f;
     if (it.pdf) {
       b.className = 'pitem';
-      const tags = (pdel.has(f) ? '書き出し' : '') + (vpath.has(f) ? (pdel.has(f) ? '・' : '') + '移動' : '');
+      const tags = [pdel.has(f) ? '書き出し' : '', mergeOf(f) ? '結合' : '', vpath.has(f) ? '移動' : ''].filter(Boolean).join('・');
       b.innerHTML = '<span class="pth">' + SVG_DOC + '<span class="ck"></span>' + (tags ? '<span class="mvtag">' + tags + '予定</span>' : '') + '<span class="pg" hidden></span></span><span class="pcap"></span>';
       b.querySelector('.pcap').textContent = titleOf(f);
       b._kind = 'tile';
@@ -1183,6 +1207,11 @@ const baseOf = (p) => p.split('/').pop();
 const pathOf = (d) => { const a = []; for (let x = d; x && x.parent; x = x.parent) a.unshift(x.name); return a; };
 function opsList() {   // フォルダ作成。1つのファイルについて：書き出し（置き換え）→ 移動 の順。削除するものは削除だけ
   const out = [...newDirs].sort((a, b) => coll.compare(a, b)).map((path) => ({ op: 'mkdir', path }));
+  for (const m of merges) out.push({
+    op: 'merge', path: m.path, from: m.files.map((f) => inRoot(origOf(f))), del: !!m.del,
+    dels: m.files.map((f) => (pdel.has(f) ? pdel.get(f).del : null)),   // ページ削除の予定があれば、結合にも入れる
+    sizes: m.files.map((f) => f.size), mts: m.files.map((f) => f.lastModified),
+    size: m.files.reduce((a, f) => a + f.size, 0), mt: Math.max(...m.files.map((f) => f.lastModified)), f: m.files[0], files: m.files, m });
   for (const f of allFiles) {
     const path = inRoot(origOf(f));
     if (gone.has(f)) { out.push({ op: 'del', path, f }); continue; }
@@ -1196,16 +1225,25 @@ function opsList() {   // フォルダ作成。1つのファイルについて�
   for (const f of strays) out.push({ op: 'tmp', path: inRoot(origOf(f)), f });   // 一時ファイルの片付け
   return out;
 }
-const sigOf = (o) => o.op + '|' + o.path + '|' + JSON.stringify(o.op === 'cut' ? o.segs : o.del);
+const sigOf = (o) => o.op + '|' + o.path + '|' + JSON.stringify(o.op === 'cut' ? o.segs : o.op === 'merge' ? [o.from, o.dels] : o.del);
 const expKey = () => 'vc-exp|' + rootName;
 function exportedOK() {   // まとめて書き出した中身が、いまの予定と同じか
-  const need = opsList().filter((o) => o.op === 'cut' || o.op === 'pages');
+  const need = opsList().filter(isBuild);
   if (!need.length) return true;
   if (!exported) return false;
   const have = new Map(exported.items.map((x) => [x.sig, x]));
   return need.every((o) => have.has(sigOf(o)));
 }
-const plainOps = () => opsList().map(({ f, ...o }) => o);
+const plainOps = () => opsList().map(({ f, files, m, ...o }) => o);
+const isBuild = (o) => o.op === 'cut' || o.op === 'pages' || o.op === 'merge';   // 書き出してから渡すもの
+const mergeOf = (f) => merges.find((m) => m.files.includes(f));
+/* 結合の元を削除・移動するときなど：その結合をやめる */
+function dropMerges(f) {
+  for (let i = merges.length - 1; i >= 0; i--) if (merges[i].files.includes(f)) {
+    if (merges[i].del) for (const x of merges[i].files) gone.delete(x);
+    merges.splice(i, 1);
+  }
+}
 const opsKey = () => 'vc-ops|' + rootName;
 function saveOps() {
   if (!rootName) return;
@@ -1226,6 +1264,12 @@ function restoreOps() {
   let handedMk = [];
   try { handedMk = JSON.parse(localStorage.getItem(mkKey()) || '[]') || []; localStorage.removeItem(mkKey()); } catch (e) {}
   for (const o of ops) {
+    if (o && o.op === 'merge' && typeof o.path === 'string' && Array.isArray(o.from)) {   // できたファイルがあれば済み。元が変わっていたらやめる
+      if (at.has(o.path)) continue;
+      const files = o.from.map((p, i) => { const f = at.get(p); return f && f.size === (o.sizes || [])[i] && f.lastModified === (o.mts || [])[i] ? f : null; });
+      if (files.length >= 2 && files.every(Boolean)) merges.push({ path: o.path, files, del: !!o.del });
+      continue;
+    }
     if (o && o.op === 'mkdir' && typeof o.path === 'string') {   // 中にファイルがある（もうある）か、Scriptableに渡したなら済み
       const there = allFiles.some((f) => inRoot(origOf(f)).startsWith(o.path + '/'));
       if (!there && !handedMk.includes(o.path)) newDirs.add(o.path);
@@ -1245,7 +1289,7 @@ function restoreOps() {
   if (oldThumbs.length) TDB.del(oldThumbs);
   /* 書き出したもの：置き換えが済んだ（書き出しの予定が残っていない）か、予定が変わったら忘れる。
      その名前のファイルがどこかに保存されたまま残っていれば、次の実行で片付けるように名前だけ控えておく */
-  if (exported && !(Array.isArray(exported.items) && (cuts.size || pdel.size) && exportedOK())) {
+  if (exported && !(Array.isArray(exported.items) && (cuts.size || pdel.size || merges.length) && exportedOK())) {
     if (Array.isArray(exported.items)) tmpRemember(exported.items.map((x) => x.name).concat(exported.manifest ? [exported.manifest] : []));
     exported = null;
   } else if (exported) {
@@ -1343,15 +1387,17 @@ function updateOrgUI() {
   $('orgBar').hidden = !(organizing && inLib);
   $('orgN').textContent = sel.size ? sel.size + '件' : '';
   $('orgMv').disabled = $('orgDel').disabled = !sel.size;
+  $('orgMerge').disabled = [...sel].filter(isPdf).length < 2;   // PDFを2つ以上選んだら結合できる
   const ops = inLib && !organizing ? plainOps() : [];
   $('pendBar').hidden = !ops.length;
   if (ops.length) {
     const nd = ops.filter((o) => o.op === 'del').length, nm = ops.filter((o) => o.op === 'mv').length;
-    const nt = ops.filter((o) => o.op === 'tmp').length, nk = ops.filter((o) => o.op === 'mkdir').length, nx = ops.length - nd - nm - nt - nk;
+    const nt = ops.filter((o) => o.op === 'tmp').length, nk = ops.filter((o) => o.op === 'mkdir').length, nb = ops.filter((o) => o.op === 'merge').length;
+    const nx = ops.length - nd - nm - nt - nk - nb;
     const sent = sentOps === JSON.stringify(ops);
     $('pendT').textContent = sent ? 'Scriptableで終わったら、フォルダを開き直してください'
-      : '整理 ' + ops.length + '件（' + [nk ? 'フォルダ作成 ' + nk : '', nx ? '書き出し ' + nx : '', nd ? '削除 ' + nd : '', nm ? '移動 ' + nm : '', nt ? '片付け ' + nt : ''].filter(Boolean).join('・') + '）'
-        + (handedAt && nx ? '・置き換え未完了' : '');
+      : '整理 ' + ops.length + '件（' + [nk ? 'フォルダ作成 ' + nk : '', nx ? '書き出し ' + nx : '', nb ? '結合 ' + nb : '', nd ? '削除 ' + nd : '', nm ? '移動 ' + nm : '', nt ? '片付け ' + nt : ''].filter(Boolean).join('・') + '）'
+        + (handedAt && (nx || nb) ? '・置き換え未完了' : '');
     $('pendRun').hidden = sent;
     $('pendReopen').hidden = !sent;
   }
@@ -1381,13 +1427,14 @@ $('orgDel').addEventListener('click', () => {
   const n = sel.size;
   if (!n) return;
   for (const f of sel) { gone.add(f); vpath.delete(f); cuts.delete(f); pdel.delete(f); }
-  setOrganizing(false);
+  sel.clear();   // 選ぶ画面のまま
   saveOps();
   relib(window.scrollY);
   ltoast(n + '件を削除予定にしました。「実行」でまとめて削除します');
 });
 $('orgMv').addEventListener('click', () => { if (sel.size) openMoveSheet(); });
 $('orgNew').addEventListener('click', () => openNewFolderSheet());
+$('orgMerge').addEventListener('click', () => openMergeSheet());
 
 /* 下から出るシート：移動先のフォルダ選び、整理の内容 */
 function sheetOpen(title) {
@@ -1485,6 +1532,70 @@ function toggleSubNew(w, d, depth, add) {
   w.after(nf);
   inp.focus();
 }
+/* PDFの結合：選んだPDFを一覧の順に並べ（↑↓で入れ替え）、名前を決めて「あとで結合」。
+   いまのフォルダに新しいPDFとしてできる。元のPDFを消すかも選べる。ページ削除の予定があるPDFは、その削除も入れて結合する */
+function openMergeSheet() {
+  const order = cwd.pdfs.filter((f) => sel.has(f));
+  if (order.length < 2) return;
+  const vids = [...sel].filter((f) => !isPdf(f)).length;
+  const box = sheetOpen('PDFを結合（' + order.length + '件）');
+  const list = document.createElement('div');
+  list.className = 'mlist';
+  box.appendChild(list);
+  const draw = () => {
+    list.textContent = '';
+    order.forEach((f, i) => {
+      const r = document.createElement('div');
+      r.className = 'mrow';
+      r.innerHTML = '<span class="mi"></span><span class="mn"></span><button class="ib sm" type="button" aria-label="上へ"><svg class="ic" viewBox="0 0 24 24"><path d="m6.5 14.5 5.5-5.5 5.5 5.5"/></svg></button><button class="ib sm" type="button" aria-label="下へ"><svg class="ic" viewBox="0 0 24 24"><path d="m6.5 9.5 5.5 5.5 5.5-5.5"/></svg></button>';
+      r.querySelector('.mi').textContent = i + 1;
+      r.querySelector('.mn').textContent = f.name + (pdel.has(f) ? '（' + pdel.get(f).del.length + 'ページ削除して）' : '');
+      const [up, dn] = r.querySelectorAll('button');
+      up.disabled = i === 0;
+      dn.disabled = i === order.length - 1;
+      up.addEventListener('click', () => { [order[i - 1], order[i]] = [order[i], order[i - 1]]; draw(); });
+      dn.addEventListener('click', () => { [order[i + 1], order[i]] = [order[i], order[i + 1]]; draw(); });
+      list.appendChild(r);
+    });
+  };
+  draw();
+  const stem = (f) => f.name.replace(/\.[^.]+$/, '');
+  const a = stem(order[0]), z = stem(order[order.length - 1]);
+  const nf = document.createElement('div');
+  nf.className = 'newf';
+  nf.innerHTML = '<input type="text" maxlength="120" autocomplete="off" enterkeyhint="done" aria-label="できるPDFの名前">';
+  const inp = nf.querySelector('input');
+  inp.value = (a !== z && (a + z).length < 60 ? a + '〜' + z : a + '（結合）') + '.pdf';
+  box.appendChild(nf);
+  const ck = document.createElement('label');
+  ck.className = 'mck';
+  ck.innerHTML = '<input type="checkbox"><span>結合したら、元のPDFを削除する</span>';
+  box.appendChild(ck);
+  const total = order.reduce((t, f) => t + f.size, 0);
+  const help = document.createElement('p');
+  help.className = 'ohelp';
+  help.textContent = '「' + cwd.name + '」に新しいPDFとして作ります（合計 ' + fmtSize(total) + '）。「実行」でまとめて作り、Scriptableが置きます。'
+    + (vids ? '選んだ動画は結合しません。' : '') + (total > 300 * 1048576 ? '大きいので、作るのに時間がかかったり、途中で止まったりすることがあります。' : '');
+  box.appendChild(help);
+  sheetBtn('あとで結合', 'primary', () => {
+    let v = inp.value.trim();
+    if (v && !/\.pdf$/i.test(v)) v += '.pdf';
+    if (!okName(v)) { ltoast('その名前は使えません'); return; }
+    const dir = pathOf(cwd).join('/'), path = (dir ? dir + '/' : '') + v;
+    const nv = v.normalize('NFC');
+    const clash = allFiles.some((f) => !gone.has(f) && inRoot(relOf(f)).normalize('NFC') === path.normalize('NFC'))
+      || merges.some((m) => m.path.normalize('NFC') === path.normalize('NFC'));
+    if (clash) { ltoast('「' + nv + '」はもうあります。名前を変えてください'); return; }
+    const del = ck.querySelector('input').checked;
+    merges.push({ path, files: order.slice(), del });
+    if (del) for (const f of order) { gone.add(f); vpath.delete(f); cuts.delete(f); }
+    sheetClose();
+    sel.clear();
+    saveOps();
+    relib(window.scrollY);
+    ltoast('「' + nv + '」に結合する予定に入れました', 2600);
+  });
+}
 /* 整理の「新しいフォルダ」：いまのフォルダの中に作る予定を入れる（「実行」で Scriptable が作る） */
 function openNewFolderSheet() {
   const box = sheetOpen('新しいフォルダ');
@@ -1564,7 +1675,7 @@ function moveSel(parts) {
     vpath.set(f, rootName + '/' + (dir ? dir + '/' : '') + name);
   }
   sheetClose();
-  setOrganizing(false);
+  sel.clear();   // 選ぶ画面のまま、続けて選べるように
   saveOps();
   relib(window.scrollY);
   ltoast(n + '件を「' + (parts.length ? parts[parts.length - 1] : rootName) + '」へ移動予定にしました');
@@ -1573,7 +1684,7 @@ function openPendSheet() {
   const ops = opsList();
   if (!ops.length) { sheetClose(); return; }
   const box = sheetOpen('整理の内容（' + ops.length + '件）');
-  if (handedAt && ops.some((o) => o.op === 'cut' || o.op === 'pages')) {
+  if (handedAt && ops.some(isBuild)) {
     const n = document.createElement('p');
     n.className = 'owarn';
     const t = new Date(handedAt);
@@ -1584,10 +1695,11 @@ function openPendSheet() {
     const r = document.createElement('div');
     r.className = 'oprow ' + o.op;
     r.innerHTML = '<span class="opk"></span><span class="opt"></span><button class="ib" type="button" aria-label="この予定を取り消す" title="取り消す"><svg class="ic" viewBox="0 0 24 24"><path d="M9 14 4.5 9.5 9 5"/><path d="M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3"/></svg></button>';
-    r.querySelector('.opk').textContent = { del: '削除', mv: '移動', cut: '書き出し', pages: 'ページ削除', tmp: '片付け', mkdir: 'フォルダ作成' }[o.op];
+    r.querySelector('.opk').textContent = { del: '削除', mv: '移動', cut: '書き出し', pages: 'ページ削除', tmp: '片付け', mkdir: 'フォルダ作成', merge: '結合' }[o.op];
     r.querySelector('.opt').textContent = o.op === 'del' ? o.path
       : o.op === 'tmp' ? o.path + '（書き出しの一時ファイル）'
       : o.op === 'mkdir' ? o.path + '/'
+      : o.op === 'merge' ? o.from.map(baseOf).join(' + ') + ' → ' + o.path + (o.del ? '（元は削除）' : '')
       : o.op === 'cut' ? o.path + '（' + o.segs.length + '区間・' + fmt(o.segs.reduce((a, g) => a + g.e - g.s, 0)) + '）'
       : o.op === 'pages' ? o.path + '（' + o.del.length + 'ページを削除）'
       : o.path + ' → ' + (o.to || rootName) + '/' + (o.name !== baseOf(o.path) ? o.name : '');
@@ -1596,6 +1708,7 @@ function openPendSheet() {
       else if (o.op === 'pages') pdel.delete(o.f);
       else if (o.op === 'tmp') { strays.delete(o.f); keepStrays([o.f]); }
       else if (o.op === 'mkdir') newDirs.delete(o.path);
+      else if (o.op === 'merge') { if (o.m.del) for (const x of o.m.files) gone.delete(x); merges.splice(merges.indexOf(o.m), 1); }
       else { gone.delete(o.f); vpath.delete(o.f); }
       saveOps();
       relib(window.scrollY);
@@ -1612,7 +1725,7 @@ function openPendSheet() {
   box.appendChild(help);
   sheetBtn('すべて取り消す', '', () => {
     keepStrays([...strays]); tmpClear();   // 片付けも取り消したまま（開き直しても戻さない）
-    gone.clear(); vpath.clear(); cuts.clear(); pdel.clear(); strays.clear(); newDirs.clear(); exported = null;
+    gone.clear(); vpath.clear(); cuts.clear(); pdel.clear(); strays.clear(); newDirs.clear(); merges.length = 0; exported = null;
     saveOps(); sheetClose(); relib(window.scrollY);
   });
   sheetBtn('内容をコピー', '', copyOps);
@@ -1633,7 +1746,7 @@ const hash6 = (str) => {
   for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
   return (h >>> 0).toString(36).padStart(7, '0').slice(-6);
 };
-const stagedName = (o) => '書き出し-' + hash6(sigOf(o) + '|' + o.size + '|' + o.mt) + '-' + o.f.name;
+const stagedName = (o) => '書き出し-' + hash6(sigOf(o) + '|' + o.size + '|' + o.mt) + '-' + (o.op === 'merge' ? baseOf(o.path) : o.f.name);
 let expRun = 0, expBuilt = null;
 async function cutBlob(f, ranges) {
   if (!window.MP4Cut) throw new Error('切り出す部品がありません');
@@ -1660,6 +1773,41 @@ async function pdfWithout(f, del) {
     throw e;
   } finally { task.destroy(); }
 }
+/* PDFの結合：1つ目を開き、ほかのPDFのページを後ろにつなげる（ページ削除の予定があれば、そのページは入れない） */
+async function mergePdfs(files, dels) {
+  if (!pv) throw new Error('PDFの部品がありません');
+  const lib = await pv.lib();
+  const ranges = (del) => {
+    const r = [];
+    for (const o of [...(del || [])].sort((a, b) => a - b)) { const l = r[r.length - 1]; if (l && l[1] === o - 1) l[1] = o; else r.push([o, o]); }
+    return r;
+  };
+  const datas = [];
+  for (const f of files) datas.push(new Uint8Array(await f.arrayBuffer()));
+  let want = 0;   // できあがりのページ数（確かめる）
+  for (let i = 0; i < datas.length; i++) {
+    const t = lib.getDocument({ data: datas[i].slice(), ...pv.docOpts(lib) });
+    try { want += (await t.promise).numPages - ((dels && dels[i]) || []).length; }
+    catch (e) { throw new Error(e && e.name === 'PasswordException' ? '「' + files[i].name + '」はパスワード付きなので結合できません' : '「' + files[i].name + '」が読めません'); }
+    finally { t.destroy(); }
+  }
+  const task = lib.getDocument({ data: datas[0], ...pv.docOpts(lib) });
+  try {
+    const doc = await task.promise;
+    const info = datas.map((d, i) => {
+      const x = { document: i ? d : null };
+      const r = ranges(dels && dels[i]);
+      if (r.length) x.excludePages = r;
+      return x;
+    });
+    const out = await doc.extractPages(info);
+    const check = lib.getDocument({ data: out.slice(), ...pv.docOpts(lib) });
+    let n = -1;
+    try { n = (await check.promise).numPages; } finally { check.destroy(); }
+    if (n !== want) throw new Error('ページ数が合いません（' + n + ' / ' + want + '）');
+    return new Blob([out], { type: 'application/pdf' });
+  } finally { task.destroy(); }
+}
 function pbar(box) {
   const p = document.createElement('div');
   p.className = 'pbar';
@@ -1673,7 +1821,7 @@ const busyBar = (p) => { p.classList.add('busy'); p.firstChild.style.width = '';
 async function openExportSheet() {
   const run = ++expRun;
   expBuilt = null;
-  const need = opsList().filter((o) => o.op === 'cut' || o.op === 'pages');
+  const need = opsList().filter(isBuild);
   if (!need.length) { runOps(true); return; }
   const box = sheetOpen('まとめて書き出し（' + need.length + '件）');
   const ui = { stat: document.createElement('p'), bar: null, help: document.createElement('p') };
@@ -1684,7 +1832,7 @@ async function openExportSheet() {
     const r = document.createElement('div');
     r.className = 'xrow';
     r.innerHTML = '<span class="opt"></span><span class="xst">待っています</span>';
-    r.querySelector('.opt').textContent = o.path;
+    r.querySelector('.opt').textContent = o.op === 'merge' ? '結合 → ' + o.path : o.path;
     box.appendChild(r);
     return r;
   });
@@ -1701,7 +1849,7 @@ async function openExportSheet() {
     setBar(ui.bar, i / need.length);
     st.textContent = '作っています…';
     try {
-      const blob = o.op === 'cut' ? await cutBlob(o.f, o.segs) : await pdfWithout(o.f, o.del);
+      const blob = o.op === 'cut' ? await cutBlob(o.f, o.segs) : o.op === 'merge' ? await mergePdfs(o.files, o.dels) : await pdfWithout(o.f, o.del);
       built.push({ o, file: new File([blob], stagedName(o), { type: blob.type || (o.op === 'cut' ? 'video/mp4' : 'application/pdf') }) });
       total += blob.size;
       rows[i].classList.add('ok');
@@ -1713,10 +1861,18 @@ async function openExportSheet() {
   }
   if (run !== expRun) return;
   setBar(ui.bar, 1);
-  if (!built.length) { ui.stat.textContent = '書き出せるものがありませんでした'; ui.btn.remove(); return; }
+  if (!built.length) {
+    ui.stat.textContent = '書き出せるものがありませんでした';
+    ui.btn.remove();
+    if (plainOps().some((o) => !isBuild(o))) {   // 移動や削除など、書き出しのいらない予定だけ先に（結合できなかった元のPDFは消さない）
+      ui.help.textContent = 'できなかったものは、予定に残ります。結合できなかったときは、元のPDFも消しません。';
+      sheetBtn('ほかの予定を実行', 'primary', () => { sheetClose(); runOps(true); });
+    }
+    return;
+  }
   ui.stat.textContent = 'できました（' + built.length + '件・合計 ' + fmtSize(total) + '）';
-  ui.help.textContent = '「保存」を押すと共有シートが開きます。「Run Script」→「動画カッター整理」を選ぶと、Scriptableがそのまま元のファイルと置き換えます（移動・削除の予定もいっしょに）。'
-    + (built.length < need.length ? 'できなかったものは、予定に残ります。' : '');
+  ui.help.textContent = '「保存」を押すと共有シートが開きます。「Run Script」→「動画カッター整理」を選ぶと、Scriptableがそのまま元のファイルと置き換えます（結合したPDFは新しいファイルとして置き、移動・削除の予定もいっしょに）。'
+    + (built.length < need.length ? 'できなかったものは、予定に残ります（結合できなかったときは、元のPDFも消しません）。' : '');
   expBuilt = { built, total };
   ui.btn.disabled = false;
 }
@@ -1790,9 +1946,14 @@ function sendOps(have) {   // Scriptableへ渡す内容：書き出したファ�
   const ops = opsList(), out = [];
   const seen = (o) => ({ size: o.f.size, mt: o.f.lastModified });   // このアプリで見たときの大きさと日時（Scriptableが同じファイルか確かめる）
   for (const o of ops) if (o.op === 'mkdir') out.push({ op: 'mkdir', path: o.path });
+  const keepSrc = new Set();   // 結合できなかったものの元は消さない
+  for (const o of ops) if (o.op === 'merge') {
+    if (have.has(sigOf(o))) out.push({ op: 'add', name: have.get(sigOf(o)), path: o.path, from: o.from });
+    else if (o.del) o.from.forEach((p) => keepSrc.add(p));
+  }
   for (const o of ops) if ((o.op === 'cut' || o.op === 'pages') && have.has(sigOf(o))) out.push({ op: 'put', name: have.get(sigOf(o)), path: o.path, ...seen(o) });
   for (const o of ops) if (o.op === 'mv') out.push({ op: 'mv', path: o.path, to: o.to, name: o.name, ...seen(o) });
-  for (const o of ops) if (o.op === 'del') out.push({ op: 'del', path: o.path, ...seen(o) });
+  for (const o of ops) if (o.op === 'del' && !keepSrc.has(o.path)) out.push({ op: 'del', path: o.path, ...seen(o) });
   for (const o of ops) if (o.op === 'tmp') out.push({ op: 'tmp', path: o.path, ...seen(o) });
   return out;
 }
@@ -2243,7 +2404,7 @@ function closePdf() {
 function useFiles(files, fromDir) {
   if (busy) return;
   sheetClose();
-  vpath.clear(); gone.clear(); sel.clear(); cuts.clear(); pdel.clear(); strays = new Set(); newDirs.clear();
+  vpath.clear(); gone.clear(); sel.clear(); cuts.clear(); pdel.clear(); strays = new Set(); newDirs.clear(); merges.length = 0;
   organizing = false; sentOps = ''; selNode = null; exported = null; handedAt = 0; seenMap = null;
   allFiles = files;
   libFromDir = !!fromDir;
@@ -2689,8 +2850,9 @@ $('laterBtn').addEventListener('click', () => {
   if (busy || !file || !segs.length || !rootName) return;
   cuts.set(file, mergedRanges(segs));
   saveOps();
-  render();
   flash('あとで書き出す予定に入れました');
+  setEditing(false);   // 保存したら編集を閉じる
+  if (file && v.paused) v.play().catch(() => {});
 });
 $('exportBtn').addEventListener('click', async () => {
   if (busy || !segs.length || !file) return;
