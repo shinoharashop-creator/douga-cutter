@@ -150,6 +150,7 @@ body.organizing .ck{display:block}
 .tbtn:disabled{opacity:.3;cursor:default}
 .tbtn .ic{width:21px;height:21px}
 .tbtn.del{color:var(--cut)}
+#orgBar .tbtn{padding:0 8px}
 .orgn{flex:1;text-align:center;color:var(--mute);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pendt{flex:1;display:flex;align-items:center;gap:4px;min-height:40px;padding:0 4px;border:0;background:none;color:var(--ink);text-align:left;font-size:14px;cursor:pointer}
 .pendt span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -173,6 +174,14 @@ body.hasbar .items{padding-bottom:96px}
 .frow .mths .th{flex:none;height:100%;border-radius:3px;background:#1b1f26 center/cover no-repeat;opacity:.85}
 .frow:disabled .mths{opacity:.45}
 .frow.hit{background:rgba(78,163,255,.14);box-shadow:inset 3px 0 0 var(--keep)}
+.frw{position:relative}
+.frw .frow{padding-right:48px}
+.frw .frow .mths{right:44px}
+.fadd{position:absolute;top:50%;right:4px;z-index:2;display:grid;place-items:center;width:36px;height:36px;margin-top:-18px;border:0;border-radius:18px;background:rgba(20,23,28,.85);color:var(--keep);cursor:pointer;touch-action:manipulation}
+.fadd .ic{width:22px;height:22px}
+.fadd[aria-expanded="true"]{background:var(--keep);color:var(--keep-ink)}
+.newf.sub{margin:2px 0 6px}
+.frow .mvtag{position:relative;z-index:1}
 .frow.hit .fnm{font-weight:700}
 .frow:not(:disabled):active{background:var(--card2)}
 .frow:disabled{color:var(--mute);cursor:default}
@@ -199,6 +208,7 @@ body.hasbar .items{padding-bottom:96px}
   <button class="tbtn" id="orgDone">完了</button>
   <span class="orgn" id="orgN"></span>
   <button class="tbtn" id="orgAll">すべて</button>
+  <button class="tbtn icb" id="orgNew" aria-label="新しいフォルダ" title="新しいフォルダ"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.2h8.5A1.5 1.5 0 0 1 21 9.7v7.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M12 10.8v5.4M9.3 13.5h5.4"/></svg></button>
   <button class="tbtn icb" id="orgMv"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.2h8.5A1.5 1.5 0 0 1 21 9.7v7.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M10 13.5h6M13.5 11l2.5 2.5-2.5 2.5"/></svg>移動</button>
   <button class="tbtn icb del" id="orgDel"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.6h5V7M6.8 7l.9 12.4h8.6l.9-12.4"/></svg>削除</button>
 </div>
@@ -356,6 +366,7 @@ const vpath = new Map(), gone = new Set(), sel = new Set();
 const cuts = new Map(), pdel = new Map();   // あとで書き出す：動画は残す区間、PDFは削除するページ
 let exported = null;                         // まとめて書き出したもの（保存先で探す名前）
 let strays = new Set();                      // 書き出しの一時ファイルの残り（次の実行で片付ける）
+const newDirs = new Set();                   // 作る予定のフォルダ（開いたフォルダの中での場所）
 let handedAt = 0;                            // Scriptableに渡したのに、開き直しても元のままだった書き出し（渡した時刻）
 let allFiles = [], libFromDir = false, rootName = '', organizing = false, selNode = null, sentOps = '';
 const marksBy = new Map();
@@ -730,7 +741,7 @@ const isVideo = (f) => ((f.type || '').startsWith('video/') || VIDEO_EXT.test(f.
 const isPdf = (f) => (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) && !hiddenPath(f);
 function buildLib(files, fromDir, keepEmpty) {
   const media = files.filter((f) => isVideo(f) || isPdf(f));
-  if (!media.length && !keepEmpty) return null;
+  if (!media.length && !keepEmpty && !newDirs.size) return null;
   const mk = (name, parent) => ({ name, parent, dirs: [], vids: [], pdfs: [], items: [], n: 0, np: 0, bytes: 0, strip: null });
   let root = mk('', null);
   for (const f of media) {
@@ -765,6 +776,20 @@ function buildLib(files, fromDir, keepEmpty) {
   }
   if (!root.vids.length && !root.pdfs.length && root.dirs.length === 1) { root = root.dirs[0]; root.parent = null; }
   if (!root.name) root.name = rootName || '選んだファイル';
+  for (const p of newDirs) {   // 作る予定のフォルダ（まだ空でも）
+    let node = root;
+    for (const part of p.split('/')) {
+      let c = node.dirs.find((d) => d.name === part);
+      if (!c) { c = mk(part, node); node.dirs.push(c); }
+      node = c;
+    }
+  }
+  /* 本当にあるフォルダ：元の場所にファイルがあるもの。ほかは、移動や作成の予定でできるフォルダ */
+  const real = new Set();
+  for (const f of files) {
+    const parts = inRoot(origOf(f)).split('/');
+    for (let i = 1; i < parts.length; i++) real.add(parts.slice(0, i).join('/'));
+  }
   const fin = (d) => {
     const byName = (x, y) => coll.compare(x.name, y.name);
     d.dirs.sort(byName);
@@ -777,7 +802,7 @@ function buildLib(files, fromDir, keepEmpty) {
   };
   fin(root);
   sortTree(root);
-  return { root, count: media.length, list: fromDir || media.length > 1 };
+  return { root, real, count: media.length, list: fromDir || media.length > 1 || newDirs.size > 0 };
 }
 
 /* ---------- 並び替え ----------
@@ -1075,7 +1100,9 @@ function renderLib(keepY) {
       : SVG_FOLDER + '<span class="nm"></span><span class="ct"></span>' + SVG_CHEV;
     b.querySelector('.nm').textContent = d.name;
     b.querySelector('.ct').textContent = countText(d);
-    b.setAttribute('aria-label', d.name + '（' + countText(d) + '）');
+    const planned = lib.real && !lib.real.has(pathOf(d).join('/'));
+    if (planned) b.querySelector('.nm').insertAdjacentHTML('afterend', '<span class="mvtag">作成予定</span>');
+    b.setAttribute('aria-label', d.name + '（' + (planned ? '作成予定・' : '') + countText(d) + '）');
     b.addEventListener('click', () => showLib(d));
     b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showLib(d); } });
     add(b, 'row');
@@ -1121,6 +1148,12 @@ function renderLib(keepY) {
     li.className = 'sum';
     li.textContent = '合計 ' + countText(node);
     ul.appendChild(li);
+  } else {
+    const li = document.createElement('li');
+    li.className = 'sum';
+    li.textContent = lib.real && node.parent && !lib.real.has(pathOf(node).join('/'))
+      ? '空のフォルダです（「実行」で作ります）' : '動画もPDFもありません';
+    ul.appendChild(li);
   }
   upFrom = null;
   updateOrgUI();
@@ -1148,8 +1181,8 @@ const inRoot = (p) => p.split('/').slice(1).join('/');   // 開いたフォル�
 const dirOf = (p) => p.split('/').slice(0, -1).join('/');
 const baseOf = (p) => p.split('/').pop();
 const pathOf = (d) => { const a = []; for (let x = d; x && x.parent; x = x.parent) a.unshift(x.name); return a; };
-function opsList() {   // 1つのファイルについて：書き出し（置き換え）→ 移動 の順。削除するものは削除だけ
-  const out = [];
+function opsList() {   // フォルダ作成。1つのファイルについて：書き出し（置き換え）→ 移動 の順。削除するものは削除だけ
+  const out = [...newDirs].sort((a, b) => coll.compare(a, b)).map((path) => ({ op: 'mkdir', path }));
   for (const f of allFiles) {
     const path = inRoot(origOf(f));
     if (gone.has(f)) { out.push({ op: 'del', path, f }); continue; }
@@ -1190,7 +1223,14 @@ function restoreOps() {
   if (!Array.isArray(ops)) ops = [];
   const at = new Map(allFiles.map((f) => [inRoot(origOf(f)), f]));
   const oldThumbs = [];
+  let handedMk = [];
+  try { handedMk = JSON.parse(localStorage.getItem(mkKey()) || '[]') || []; localStorage.removeItem(mkKey()); } catch (e) {}
   for (const o of ops) {
+    if (o && o.op === 'mkdir' && typeof o.path === 'string') {   // 中にファイルがある（もうある）か、Scriptableに渡したなら済み
+      const there = allFiles.some((f) => inRoot(origOf(f)).startsWith(o.path + '/'));
+      if (!there && !handedMk.includes(o.path)) newDirs.add(o.path);
+      continue;
+    }
     const f = o && at.get(o.path);
     if (!f) continue;   // 元の場所にもう無い：実行済み（か、ほかで動かした）
     if (o.op === 'del') gone.add(f);
@@ -1225,6 +1265,9 @@ function restoreOps() {
    ・このフォルダの中に残っているもの（「書き出し-<印>-元の名前」で元のファイルがあるもの、前に渡した名前、内容のファイル）は、
      一覧に出さず「片付け」の予定に入れる。いま置き換え待ちのものは除く */
 const tmpKey = () => 'vc-tmp|' + rootName;
+/* Scriptableに渡したフォルダ作成（空のフォルダは開き直しても見えないので、渡したら済んだことにする） */
+const mkKey = () => 'vc-mk|' + rootName;
+const rememberHandedMk = () => { try { if (newDirs.size) localStorage.setItem(mkKey(), JSON.stringify([...newDirs])); } catch (e) {} };
 function tmpLoad() {
   try {
     const a = JSON.parse(localStorage.getItem(tmpKey()) || '[]');
@@ -1298,16 +1341,16 @@ function updateOrgUI() {
   $('orgBtn').setAttribute('aria-pressed', String(organizing));
   body.classList.toggle('organizing', organizing && inLib);
   $('orgBar').hidden = !(organizing && inLib);
-  $('orgN').textContent = sel.size ? sel.size + '件を選択' : 'ファイルを選ぶ';
+  $('orgN').textContent = sel.size ? sel.size + '件' : '';
   $('orgMv').disabled = $('orgDel').disabled = !sel.size;
   const ops = inLib && !organizing ? plainOps() : [];
   $('pendBar').hidden = !ops.length;
   if (ops.length) {
     const nd = ops.filter((o) => o.op === 'del').length, nm = ops.filter((o) => o.op === 'mv').length;
-    const nt = ops.filter((o) => o.op === 'tmp').length, nx = ops.length - nd - nm - nt;
+    const nt = ops.filter((o) => o.op === 'tmp').length, nk = ops.filter((o) => o.op === 'mkdir').length, nx = ops.length - nd - nm - nt - nk;
     const sent = sentOps === JSON.stringify(ops);
     $('pendT').textContent = sent ? 'Scriptableで終わったら、フォルダを開き直してください'
-      : '整理 ' + ops.length + '件（' + [nx ? '書き出し ' + nx : '', nd ? '削除 ' + nd : '', nm ? '移動 ' + nm : '', nt ? '片付け ' + nt : ''].filter(Boolean).join('・') + '）'
+      : '整理 ' + ops.length + '件（' + [nk ? 'フォルダ作成 ' + nk : '', nx ? '書き出し ' + nx : '', nd ? '削除 ' + nd : '', nm ? '移動 ' + nm : '', nt ? '片付け ' + nt : ''].filter(Boolean).join('・') + '）'
         + (handedAt && nx ? '・置き換え未完了' : '');
     $('pendRun').hidden = sent;
     $('pendReopen').hidden = !sent;
@@ -1344,6 +1387,7 @@ $('orgDel').addEventListener('click', () => {
   ltoast(n + '件を削除予定にしました。「実行」でまとめて削除します');
 });
 $('orgMv').addEventListener('click', () => { if (sel.size) openMoveSheet(); });
+$('orgNew').addEventListener('click', () => openNewFolderSheet());
 
 /* 下から出るシート：移動先のフォルダ選び、整理の内容 */
 function sheetOpen(title) {
@@ -1387,18 +1431,29 @@ function openMoveSheet() {
   const hit = nameHits([...sel].map((f) => f.name));
   let first = null, firstN = 0;
   const walk = (d, depth) => {
+    const w = document.createElement('div');
+    w.className = 'frw';
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'frow';
     b.style.paddingLeft = (10 + depth * 18) + 'px';
     b.innerHTML = '<span class="mths" aria-hidden="true"></span>' + SVG_FOLDER + '<span class="fnm"></span>';
     b.querySelector('.fnm').textContent = d.name + (d === cwd ? '（いまのフォルダ）' : '');
+    if (lib.real && d.parent && !lib.real.has(pathOf(d).join('/'))) b.querySelector('.fnm').insertAdjacentHTML('afterend', '<span class="mvtag">作成予定</span>');
     b.disabled = d === cwd;
     const n = d !== cwd && d !== lib.root ? hit(d.name) : 0;
     if (n) { b.classList.add('hit'); if (n > firstN) { first = b; firstN = n; } }   // 目立たせるのは合うもの全部、最初に見せるのはいちばん合うもの
     miniThumbs(b.querySelector('.mths'), d);
     b.addEventListener('click', () => moveSel(pathOf(d)));
-    box.appendChild(b);
+    const add = document.createElement('button');   // このフォルダの中に新しいフォルダを作って、そこへ移動
+    add.type = 'button';
+    add.className = 'fadd';
+    add.setAttribute('aria-label', '「' + d.name + '」の中に新しいフォルダを作って移動');
+    add.setAttribute('aria-expanded', 'false');
+    add.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg>';
+    add.addEventListener('click', () => toggleSubNew(w, d, depth, add));
+    w.append(b, add);
+    box.appendChild(w);
     for (const c of d.dirs) walk(c, depth + 1);
   };
   walk(lib.root, 0);
@@ -1406,6 +1461,56 @@ function openMoveSheet() {
     const r = first.getBoundingClientRect(), rb = box.getBoundingClientRect();
     box.scrollTop += r.top - rb.top - (box.clientHeight - r.height) / 2;
   });
+}
+/* 移動先の「＋」：その行のすぐ下に名前の欄を出し、作ってそのまま移動する */
+function toggleSubNew(w, d, depth, add) {
+  const open = w.nextElementSibling && w.nextElementSibling.classList.contains('sub') ? w.nextElementSibling : null;
+  for (const x of $('sheetB').querySelectorAll('.newf.sub')) x.remove();
+  for (const x of $('sheetB').querySelectorAll('.fadd[aria-expanded="true"]')) x.setAttribute('aria-expanded', 'false');
+  if (open) return;   // もう一度押したら閉じる
+  add.setAttribute('aria-expanded', 'true');
+  const nf = document.createElement('div');
+  nf.className = 'newf sub';
+  nf.style.paddingLeft = (depth + 1) * 18 + 'px';
+  nf.innerHTML = '<input type="text" maxlength="80" autocomplete="off" enterkeyhint="go"><button class="btn sm primary" type="button">作って移動</button>';
+  const inp = nf.querySelector('input');
+  inp.placeholder = '「' + d.name + '」の中の新しいフォルダ';
+  const go = () => {
+    const v = inp.value.trim();
+    if (!okName(v)) { ltoast('その名前は使えません'); return; }
+    moveSel(pathOf(d).concat(v));
+  };
+  nf.querySelector('button').addEventListener('click', go);
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  w.after(nf);
+  inp.focus();
+}
+/* 整理の「新しいフォルダ」：いまのフォルダの中に作る予定を入れる（「実行」で Scriptable が作る） */
+function openNewFolderSheet() {
+  const box = sheetOpen('新しいフォルダ');
+  const nf = document.createElement('div');
+  nf.className = 'newf';
+  nf.innerHTML = '<input type="text" maxlength="80" autocomplete="off" enterkeyhint="done"><button class="btn sm primary" type="button">作る</button>';
+  const inp = nf.querySelector('input');
+  inp.placeholder = '「' + cwd.name + '」の中に作るフォルダの名前';
+  box.appendChild(nf);
+  const help = document.createElement('p');
+  help.className = 'ohelp';
+  help.textContent = '作る予定に入れて、一覧に「作成予定」で出します。ファイルを移動するときの行き先にも使えます。「実行」でScriptableが作ります（空のままのフォルダは、作ったあと開き直すと一覧には出ません。ファイルAppにはあります）。';
+  box.appendChild(help);
+  const go = () => {
+    const v = inp.value.trim();
+    if (!okName(v)) { ltoast('その名前は使えません'); return; }
+    if (cwd.dirs.some((x) => x.name.normalize('NFC') === v.normalize('NFC'))) { ltoast('「' + v + '」はもうあります'); return; }
+    newDirs.add(pathOf(cwd).concat(v).join('/'));
+    saveOps();
+    sheetClose();
+    relib(window.scrollY);
+    ltoast('「' + v + '」を作る予定に入れました', 2500);
+  };
+  nf.querySelector('button').addEventListener('click', go);
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  inp.focus();
 }
 /* 移動先のフォルダの小さな絵：中のファイルを右から数枚だけ（スクロールしない）。見えた行から、一覧と同じ絵を使って出す */
 const MINI_H = 38;
@@ -1479,9 +1584,10 @@ function openPendSheet() {
     const r = document.createElement('div');
     r.className = 'oprow ' + o.op;
     r.innerHTML = '<span class="opk"></span><span class="opt"></span><button class="ib" type="button" aria-label="この予定を取り消す" title="取り消す"><svg class="ic" viewBox="0 0 24 24"><path d="M9 14 4.5 9.5 9 5"/><path d="M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3"/></svg></button>';
-    r.querySelector('.opk').textContent = { del: '削除', mv: '移動', cut: '書き出し', pages: 'ページ削除', tmp: '片付け' }[o.op];
+    r.querySelector('.opk').textContent = { del: '削除', mv: '移動', cut: '書き出し', pages: 'ページ削除', tmp: '片付け', mkdir: 'フォルダ作成' }[o.op];
     r.querySelector('.opt').textContent = o.op === 'del' ? o.path
       : o.op === 'tmp' ? o.path + '（書き出しの一時ファイル）'
+      : o.op === 'mkdir' ? o.path + '/'
       : o.op === 'cut' ? o.path + '（' + o.segs.length + '区間・' + fmt(o.segs.reduce((a, g) => a + g.e - g.s, 0)) + '）'
       : o.op === 'pages' ? o.path + '（' + o.del.length + 'ページを削除）'
       : o.path + ' → ' + (o.to || rootName) + '/' + (o.name !== baseOf(o.path) ? o.name : '');
@@ -1489,6 +1595,7 @@ function openPendSheet() {
       if (o.op === 'cut') cuts.delete(o.f);
       else if (o.op === 'pages') pdel.delete(o.f);
       else if (o.op === 'tmp') { strays.delete(o.f); keepStrays([o.f]); }
+      else if (o.op === 'mkdir') newDirs.delete(o.path);
       else { gone.delete(o.f); vpath.delete(o.f); }
       saveOps();
       relib(window.scrollY);
@@ -1498,14 +1605,14 @@ function openPendSheet() {
   }
   const help = document.createElement('p');
   help.className = 'ohelp';
-  help.innerHTML = '「実行」で書き出しを作り、「保存」で開く共有シートから「Run Script」→「<b></b>」を選ぶと、Scriptableがまとめて置き換え・移動・削除します（削除と移動があるときだけ、Scriptableで1回確かめます）。削除したファイルは元に戻せません。「片付け」は、前の書き出しで残った一時ファイルです。<br>初めて使うとき：Scriptableにスクリプト「<b></b>」を入れ、Scriptableの設定の<b>File Bookmarks</b>に、このフォルダ「<b></b>」かその親のフォルダを追加しておいてください。';
+  help.innerHTML = '「実行」で書き出しを作り、「保存」で開く共有シートから「Run Script」→「<b></b>」を選ぶと、Scriptableがまとめてフォルダ作成・置き換え・移動・削除します（削除と移動があるときだけ、Scriptableで1回確かめます）。削除したファイルは元に戻せません。「片付け」は、前の書き出しで残った一時ファイルです。<br>初めて使うとき：Scriptableにスクリプト「<b></b>」を入れ、Scriptableの設定の<b>File Bookmarks</b>に、このフォルダ「<b></b>」かその親のフォルダを追加しておいてください。';
   const bs = help.querySelectorAll('b');
   bs[0].textContent = bs[1].textContent = ORG_SCRIPT;
   bs[3].textContent = rootName;
   box.appendChild(help);
   sheetBtn('すべて取り消す', '', () => {
     keepStrays([...strays]); tmpClear();   // 片付けも取り消したまま（開き直しても戻さない）
-    gone.clear(); vpath.clear(); cuts.clear(); pdel.clear(); strays.clear(); exported = null;
+    gone.clear(); vpath.clear(); cuts.clear(); pdel.clear(); strays.clear(); newDirs.clear(); exported = null;
     saveOps(); sheetClose(); relib(window.scrollY);
   });
   sheetBtn('内容をコピー', '', copyOps);
@@ -1622,6 +1729,7 @@ function saveExports(ui) {
   const manifest = new File([JSON.stringify(Object.assign(JSON.parse(data), { manifest: mname }))], mname, { type: 'text/plain' });
   const media = job.built.map((b) => b.file);
   const done = (withManifest) => {   // 渡し終わった：書き出したものを覚えておく（ファイルに保存した場合の「仕上げ」と、開き直したときのため）
+    rememberHandedMk();
     exported = { at: Date.now(), items: job.built.map((b) => ({ sig: sigOf(b.o), name: b.file.name, path: b.o.path })), manifest: withManifest ? mname : undefined };
     tmpRemember(media.map((f) => f.name).concat(withManifest ? [mname] : []));   // 保存されたまま残ったら、あとで片付ける
     sentOps = JSON.stringify(plainOps());
@@ -1681,6 +1789,7 @@ function saveExports(ui) {
 function sendOps(have) {   // Scriptableへ渡す内容：書き出したファイルの置き換え → 移動 → 削除。have：予定の印 → 書き出したファイルの名前
   const ops = opsList(), out = [];
   const seen = (o) => ({ size: o.f.size, mt: o.f.lastModified });   // このアプリで見たときの大きさと日時（Scriptableが同じファイルか確かめる）
+  for (const o of ops) if (o.op === 'mkdir') out.push({ op: 'mkdir', path: o.path });
   for (const o of ops) if ((o.op === 'cut' || o.op === 'pages') && have.has(sigOf(o))) out.push({ op: 'put', name: have.get(sigOf(o)), path: o.path, ...seen(o) });
   for (const o of ops) if (o.op === 'mv') out.push({ op: 'mv', path: o.path, to: o.to, name: o.name, ...seen(o) });
   for (const o of ops) if (o.op === 'del') out.push({ op: 'del', path: o.path, ...seen(o) });
@@ -1705,6 +1814,7 @@ function runOps(now) {
   if (!now && !exportedOK()) { openExportSheet(); return; }   // 書き出しが先
   const url = 'scriptable:///run?scriptName=' + encodeURIComponent(ORG_SCRIPT) + '&data=' + encodeURIComponent(opsData());
   sentOps = JSON.stringify(ops);
+  rememberHandedMk();
   window.__vcLastLaunch = url;   // 確認用
   updateOrgUI();
   if (url.length > 60000) { copyOps(); return; }   // 長すぎるときはコピーで渡す
@@ -2133,7 +2243,7 @@ function closePdf() {
 function useFiles(files, fromDir) {
   if (busy) return;
   sheetClose();
-  vpath.clear(); gone.clear(); sel.clear(); cuts.clear(); pdel.clear(); strays = new Set();
+  vpath.clear(); gone.clear(); sel.clear(); cuts.clear(); pdel.clear(); strays = new Set(); newDirs.clear();
   organizing = false; sentOps = ''; selNode = null; exported = null; handedAt = 0; seenMap = null;
   allFiles = files;
   libFromDir = !!fromDir;
