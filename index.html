@@ -179,7 +179,8 @@ body.hasbar .items{padding-bottom:96px}
 .ftroot:disabled{color:var(--mute);cursor:default}
 .ftroot:not(:disabled):active{background:var(--card2)}
 .fttop .fadd{right:5px}
-.ftgrp.in{margin:10px 0 0 4px;padding-left:9px;border-left:2px solid #2d333c}
+.ftgrp.in{margin:8px 0 0 4px;padding-left:9px;border-left:2px solid #2d333c}
+.ftgrp.in+.ftgrid{margin-top:10px}
 .fthead{display:flex;align-items:center;gap:5px;margin:0 0 6px;color:var(--mute);font-size:12.5px;line-height:1.4}
 .fthead .ic{flex:none;width:15px;height:15px;color:var(--mute)}
 .fthead span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1621,7 +1622,7 @@ const sheetBtn = (label, cls, fn) => {
 };
 const okName = (v) => !!v && v !== '.' && v !== '..' && !v.startsWith('.') && !/[\/\\:]/.test(v);
 /* 移動先：フォルダの木をタイルで出す。いちばん上のフォルダは見出しの行。その中のフォルダは、絵1枚のタイル（A判・B判の縦横比）を
-   4列に並べ、中にフォルダがあるものは、そのあとに「〇〇 の中」として一段下げて並べる（左の線が、どこの中かを表す）。
+   4列に並べ、中にフォルダがあるものは、そのすぐあとで行を変え、「〇〇 の中」として一段下げて並べる（左の線が、どこの中かを表す）。
    動かすファイルと名前が部分的に合うフォルダは枠を付け、最初からそこが見えるようにする */
 function openMoveSheet() {
   const box = sheetOpen(sel.size + '件の移動先');
@@ -1694,7 +1695,7 @@ function openMoveSheet() {
     cell.append(t, plus(d, cell, true));
     return cell;
   };
-  const group = (d, into, depth) => {   // d の中のフォルダのタイル。そのあとに、中にフォルダがあるものの「〇〇 の中」
+  const group = (d, into, depth) => {   // d の中のフォルダのタイル。中にフォルダがあるものは、そのすぐあとで行を変えて「〇〇 の中」
     const g = document.createElement('div');
     g.className = 'ftgrp' + (depth ? ' in' : '');
     if (depth) {
@@ -1704,12 +1705,13 @@ function openMoveSheet() {
       h.querySelector('span').textContent = pathOf(d).join(' › ') + ' の中';
       g.appendChild(h);
     }
-    const grid = document.createElement('div');
-    grid.className = 'ftgrid';
-    for (const c of d.dirs) grid.appendChild(tile(c));
-    g.appendChild(grid);
     into.appendChild(g);
-    for (const c of d.dirs) if (c.dirs.length) group(c, g, depth + 1);
+    let grid = null;
+    for (const c of d.dirs) {
+      if (!grid) { grid = document.createElement('div'); grid.className = 'ftgrid'; g.appendChild(grid); }
+      grid.appendChild(tile(c));
+      if (c.dirs.length) { group(c, g, depth + 1); grid = null; }   // 続きのフォルダは、その下の行から
+    }
   };
   if (lib.root.dirs.length) group(lib.root, box, 0);
   else {
