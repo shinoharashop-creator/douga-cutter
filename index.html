@@ -170,16 +170,38 @@ body.hasbar .items{padding-bottom:96px}
 .panel footer .btn{flex:1 1 auto;white-space:nowrap}
 .newf{display:flex;gap:8px;margin:4px 0 8px}
 .newf input{flex:1;min-width:0;height:42px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#000;color:var(--ink);font:inherit}
-.frow{position:relative;display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 10px;border:0;border-radius:10px;background:none;color:var(--ink);text-align:left;cursor:pointer;overflow:hidden}
-.frow>.ic,.frow>.fnm{position:relative;z-index:1}
-.frow .fnm{flex:1;min-width:0;text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.9)}
-.frow .mths{position:absolute;top:3px;right:4px;bottom:3px;display:flex;flex-direction:row-reverse;gap:2px;max-width:72%;overflow:hidden;pointer-events:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 44px);mask-image:linear-gradient(90deg,transparent,#000 44px)}
-.frow .mths .th{flex:none;height:100%;border-radius:3px;background:#1b1f26 center/cover no-repeat;opacity:.85}
-.frow:disabled .mths{opacity:.45}
-.frow.hit{background:rgba(78,163,255,.14);box-shadow:inset 3px 0 0 var(--keep)}
-.frw{position:relative}
-.frw .frow{padding-right:48px}
-.frw .frow .mths{right:44px}
+.fttop{position:relative;margin:2px 0 8px}
+.ftroot{display:flex;align-items:center;gap:8px;width:100%;min-height:46px;padding:0 52px 0 12px;border:0;border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-size:15px;font-weight:600;text-align:left;cursor:pointer}
+.ftroot .ic{flex:none;width:20px;height:20px;color:var(--keep)}
+.ftroot .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ftroot .ftnote{flex:none;color:var(--mute);font-size:12px;font-weight:400}
+.ftroot:disabled{color:var(--mute);cursor:default}
+.ftroot:not(:disabled):active{background:var(--card2)}
+.fttop .fadd{right:5px}
+.ftgrp.in{margin:10px 0 0 4px;padding-left:9px;border-left:2px solid #2d333c}
+.fthead{display:flex;align-items:center;gap:5px;margin:0 0 6px;color:var(--mute);font-size:12.5px;line-height:1.4}
+.fthead .ic{flex:none;width:15px;height:15px;color:var(--mute)}
+.fthead span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ftgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(102px,1fr));grid-auto-flow:row dense;gap:6px}
+.ftcell{position:relative;min-width:0}
+.fttile{position:relative;display:flex;justify-content:center;height:96px;border-radius:8px;overflow:hidden;background:#14171c;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.fttile .th{flex:none;height:100%;background:#1b1f26 center/cover no-repeat}
+.fttile .ftnone{display:grid;place-items:center;width:100%;height:100%}
+.fttile .ftnone .ic{width:34px;height:34px;color:#3b414b}
+.ftcap{position:absolute;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;align-items:flex-end;gap:2px 4px;padding:18px 6px 5px 7px;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.82) 55%);color:#fff;pointer-events:none}
+.ftcap .nm{flex:1 1 100%;min-width:0;font-size:13px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;text-shadow:0 1px 2px rgba(0,0,0,.7)}
+.ftcap .mvtag{font-size:10.5px}
+.ftsub{position:absolute;top:5px;left:5px;display:flex;align-items:center;gap:2px;padding:1px 6px 1px 4px;border-radius:8px;background:rgba(0,0,0,.62);color:#fff;font-size:11px;line-height:1.5;pointer-events:none}
+.ftsub .ic{width:13px;height:13px;color:var(--keep)}
+.ftcell .fadd{top:4px;right:4px;width:32px;height:32px;margin-top:0;border-radius:16px;background:rgba(0,0,0,.45);color:rgba(255,255,255,.85)}
+.ftcell .fadd .ic{width:19px;height:19px}
+.ftcell .fadd[aria-expanded="true"]{background:var(--keep);color:var(--keep-ink)}
+.fttile.hit{box-shadow:0 0 0 2px var(--keep)}
+.fttile.hit .nm{color:#d6ebff}
+.fttile.cur{cursor:default}
+.fttile.cur .th,.fttile.cur .ftnone{opacity:.4}
+.fttile:not(.cur):active{opacity:.75}
+.newf.sub.ingrid{grid-column:1/-1;margin:0}
 .fadd{position:absolute;top:50%;right:4px;z-index:2;display:grid;place-items:center;width:36px;height:36px;margin-top:-18px;border:0;border-radius:18px;background:rgba(20,23,28,.85);color:var(--keep);cursor:pointer;touch-action:manipulation}
 .fadd .ic{width:22px;height:22px}
 .fadd[aria-expanded="true"]{background:var(--keep);color:var(--keep-ink)}
@@ -191,12 +213,6 @@ body.hasbar .items{padding-bottom:96px}
 .ib.sm{width:38px;height:38px}
 .mck{display:flex;align-items:center;gap:10px;min-height:44px;margin:4px 2px;font-size:15px}
 .mck input{width:22px;height:22px;accent-color:var(--keep)}
-.frow .mvtag{position:relative;z-index:1}
-.frow.hit .fnm{font-weight:700}
-.frow:not(:disabled):active{background:var(--card2)}
-.frow:disabled{color:var(--mute);cursor:default}
-.frow .ic{flex:none;width:20px;height:20px;color:var(--keep)}
-.frow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .oprow{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 0 0 6px;border-bottom:1px solid var(--line);font-size:14px}
 .opk{flex:none;padding:0 6px;border-radius:6px;font-size:12px;line-height:1.7;font-weight:700}
 .oprow.del .opk{background:rgba(255,95,105,.16);color:var(--cut)}
@@ -1601,6 +1617,9 @@ const sheetBtn = (label, cls, fn) => {
   return b;
 };
 const okName = (v) => !!v && v !== '.' && v !== '..' && !v.startsWith('.') && !/[\/\\:]/.test(v);
+/* 移動先：フォルダの木をタイルで出す。いちばん上のフォルダは見出しの行。その中のフォルダは、一覧と同じ高さ（96px）の絵1枚の
+   タイルで並べ、中にフォルダがあるものは、そのあとに「〇〇 の中」として一段下げて並べる（左の線が、どこの中かを表す）。
+   動かすファイルと名前が部分的に合うフォルダは枠を付け、最初からそこが見えるようにする */
 function openMoveSheet() {
   const box = sheetOpen(sel.size + '件の移動先');
   const nf = document.createElement('div');
@@ -1616,48 +1635,100 @@ function openMoveSheet() {
   $('nfName').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
   const hit = nameHits([...sel].map((f) => f.name));
   let first = null, firstN = 0;
-  const walk = (d, depth) => {
-    const w = document.createElement('div');
-    w.className = 'frw';
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'frow';
-    b.style.paddingLeft = (10 + depth * 18) + 'px';
-    b.innerHTML = '<span class="mths" aria-hidden="true"></span>' + SVG_FOLDER + '<span class="fnm"></span>';
-    b.querySelector('.fnm').textContent = d.name + (d === cwd ? '（いまのフォルダ）' : '');
-    if (lib.real && d.parent && !lib.real.has(pathOf(d).join('/'))) b.querySelector('.fnm').insertAdjacentHTML('afterend', '<span class="mvtag">作成予定</span>');
-    b.disabled = d === cwd;
-    const n = d !== cwd && d !== lib.root ? hit(d.name) : 0;
-    if (n) { b.classList.add('hit'); if (n > firstN) { first = b; firstN = n; } }   // 目立たせるのは合うもの全部、最初に見せるのはいちばん合うもの
-    miniThumbs(b.querySelector('.mths'), d);
-    b.addEventListener('click', () => moveSel(pathOf(d)));
-    const add = document.createElement('button');   // このフォルダの中に新しいフォルダを作って、そこへ移動
+  const plus = (d, anchor, inGrid) => {   // このフォルダの中に新しいフォルダを作って、そこへ移動
+    const add = document.createElement('button');
     add.type = 'button';
     add.className = 'fadd';
     add.setAttribute('aria-label', '「' + d.name + '」の中に新しいフォルダを作って移動');
     add.setAttribute('aria-expanded', 'false');
     add.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg>';
-    add.addEventListener('click', () => toggleSubNew(w, d, depth, add));
-    w.append(b, add);
-    box.appendChild(w);
-    for (const c of d.dirs) walk(c, depth + 1);
+    add.addEventListener('click', () => toggleSubNew(anchor, d, add, inGrid));
+    return add;
   };
-  walk(lib.root, 0);
+  const top = document.createElement('div');   // いちばん上のフォルダ
+  top.className = 'fttop';
+  const rb = document.createElement('button');
+  rb.type = 'button';
+  rb.className = 'ftroot';
+  rb.innerHTML = SVG_FOLDER + '<span class="nm"></span><span class="ftnote"></span>';
+  rb.querySelector('.nm').textContent = lib.root.name;
+  rb.querySelector('.ftnote').textContent = lib.root === cwd ? 'いまのフォルダ' : 'いちばん上';
+  rb.disabled = lib.root === cwd;
+  rb.addEventListener('click', () => moveSel([]));
+  top.append(rb, plus(lib.root, top, false));
+  box.appendChild(top);
+  const tile = (d) => {
+    const cell = document.createElement('div');
+    cell.className = 'ftcell';
+    const t = document.createElement('div');
+    t.className = 'fttile';
+    t.setAttribute('role', 'button');
+    const f = stripOf(d)[0];   // 一覧の帯のいちばん初めの絵（中の動画、なければPDF、なければ下のフォルダのもの）
+    t.innerHTML = (f ? '<span class="th"></span>' : '<span class="ftnone">' + SVG_FOLDER + '</span>')
+      + '<span class="ftcap"><span class="nm"></span></span>'
+      + (d.dirs.length ? '<span class="ftsub">' + SVG_FOLDER + d.dirs.length + '</span>' : '');
+    t.querySelector('.nm').textContent = d.name;
+    const cap = t.querySelector('.ftcap');
+    if (lib.real && !lib.real.has(pathOf(d).join('/'))) cap.insertAdjacentHTML('beforeend', '<span class="mvtag">作成予定</span>');
+    if (d === cwd) { t.classList.add('cur'); t.setAttribute('aria-disabled', 'true'); cap.insertAdjacentHTML('beforeend', '<span class="mvtag">いまのフォルダ</span>'); }
+    else t.tabIndex = 0;
+    t.setAttribute('aria-label', d.name + (d === cwd ? '（いまのフォルダ）' : 'へ移動') + (d.dirs.length ? '・中にフォルダ ' + d.dirs.length : ''));
+    if (f) {
+      const sp = t.querySelector('.th');
+      sp._f = f;
+      sp._kind = slotKind(f);
+      sp._h = STRIP_H;
+      const res = thumbCache.get(thumbKey(sp));
+      sp.style.width = Math.round(STRIP_H * ((res && res.ar) || (sp._kind === 'p1' ? 0.707 : 16 / 9))) + 'px';
+      if (res) paintSlot(sp, res); else tio.observe(sp);
+    }
+    const n = d !== cwd ? hit(d.name) : 0;
+    if (n) { t.classList.add('hit'); if (n > firstN) { first = t; firstN = n; } }   // 枠を付けるのは合うもの全部、最初に見せるのはいちばん合うもの
+    const pick = () => { if (d !== cwd) moveSel(pathOf(d)); };
+    t.addEventListener('click', pick);
+    t.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+    cell.append(t, plus(d, cell, true));
+    return cell;
+  };
+  const group = (d, into, depth) => {   // d の中のフォルダのタイル。そのあとに、中にフォルダがあるものの「〇〇 の中」
+    const g = document.createElement('div');
+    g.className = 'ftgrp' + (depth ? ' in' : '');
+    if (depth) {
+      const h = document.createElement('div');
+      h.className = 'fthead';
+      h.innerHTML = SVG_FOLDER + '<span></span>';
+      h.querySelector('span').textContent = pathOf(d).join(' › ') + ' の中';
+      g.appendChild(h);
+    }
+    const grid = document.createElement('div');
+    grid.className = 'ftgrid';
+    for (const c of d.dirs) grid.appendChild(tile(c));
+    g.appendChild(grid);
+    into.appendChild(g);
+    for (const c of d.dirs) if (c.dirs.length) group(c, g, depth + 1);
+  };
+  if (lib.root.dirs.length) group(lib.root, box, 0);
+  else {
+    const p = document.createElement('p');
+    p.className = 'ohelp';
+    p.textContent = 'この中にフォルダはありません。上の欄に名前を入れると、新しいフォルダを作ってそこへ移動できます。';
+    box.appendChild(p);
+  }
   if (first) requestAnimationFrame(() => {   // 名前が合うフォルダが見えるところから
-    const r = first.getBoundingClientRect(), rb = box.getBoundingClientRect();
-    box.scrollTop += r.top - rb.top - (box.clientHeight - r.height) / 2;
+    const r = first.getBoundingClientRect(), rb2 = box.getBoundingClientRect();
+    box.scrollTop += r.top - rb2.top - (box.clientHeight - r.height) / 2;
   });
 }
-/* 移動先の「＋」：その行のすぐ下に名前の欄を出し、作ってそのまま移動する */
-function toggleSubNew(w, d, depth, add) {
-  const open = w.nextElementSibling && w.nextElementSibling.classList.contains('sub') ? w.nextElementSibling : null;
+/* 移動先の「＋」：そのタイル（いちばん上は見出し）のすぐ下に名前の欄を出し、作ってそのまま移動する */
+function toggleSubNew(w, d, add, inGrid) {
+  const nx = w.nextElementSibling;
+  const open = nx && nx.classList.contains('newf') && nx.classList.contains('sub') ? nx : null;
   for (const x of $('sheetB').querySelectorAll('.newf.sub')) x.remove();
   for (const x of $('sheetB').querySelectorAll('.fadd[aria-expanded="true"]')) x.setAttribute('aria-expanded', 'false');
   if (open) return;   // もう一度押したら閉じる
   add.setAttribute('aria-expanded', 'true');
   const nf = document.createElement('div');
-  nf.className = 'newf sub';
-  nf.style.paddingLeft = (depth + 1) * 18 + 'px';
+  nf.className = 'newf sub' + (inGrid ? ' ingrid' : '');
   nf.innerHTML = '<input type="text" maxlength="80" autocomplete="off" enterkeyhint="go"><button class="btn sm primary" type="button">作って移動</button>';
   const inp = nf.querySelector('input');
   inp.placeholder = '「' + d.name + '」の中の新しいフォルダ';
@@ -1761,21 +1832,6 @@ function openNewFolderSheet() {
   nf.querySelector('button').addEventListener('click', go);
   inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
   inp.focus();
-}
-/* 移動先のフォルダの小さな絵：中のファイルを右から数枚だけ（スクロールしない）。見えた行から、一覧と同じ絵を使って出す */
-const MINI_H = 38;
-function miniThumbs(box, d) {
-  for (const f of stripOf(d).slice(0, 5)) {
-    const sp = document.createElement('span');
-    sp.className = 'th';
-    sp._f = f;
-    sp._kind = slotKind(f);
-    sp._h = MINI_H;
-    const res = thumbCache.get(thumbKey(sp));
-    sp.style.width = Math.round(MINI_H * ((res && res.ar) || (sp._kind === 'p1' ? 0.707 : 16 / 9))) + 'px';
-    if (res) paintSlot(sp, res); else tio.observe(sp);
-    box.appendChild(sp);
-  }
 }
 /* 名前が部分的に合うか：フォルダの名前がファイルの名前の中にある、ファイルの名前がフォルダの名前の中にある、
    または区切った言葉（英数字は3文字以上、ほかは2文字以上。1〜2桁の数字は使わない）が同じ */
