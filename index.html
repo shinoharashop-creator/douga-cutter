@@ -182,19 +182,20 @@ body.hasbar .items{padding-bottom:96px}
 .fthead{display:flex;align-items:center;gap:5px;margin:0 0 6px;color:var(--mute);font-size:12.5px;line-height:1.4}
 .fthead .ic{flex:none;width:15px;height:15px;color:var(--mute)}
 .fthead span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ftgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(102px,1fr));grid-auto-flow:row dense;gap:6px}
+.ftgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-flow:row dense;gap:6px}
 .ftcell{position:relative;min-width:0}
 .fttile{position:relative;display:flex;justify-content:center;height:96px;border-radius:8px;overflow:hidden;background:#14171c;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .fttile .th{flex:none;height:100%;background:#1b1f26 center/cover no-repeat}
 .fttile .ftnone{display:grid;place-items:center;width:100%;height:100%}
 .fttile .ftnone .ic{width:34px;height:34px;color:#3b414b}
-.ftcap{position:absolute;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;align-items:flex-end;gap:2px 4px;padding:18px 6px 5px 7px;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.82) 55%);color:#fff;pointer-events:none}
-.ftcap .nm{flex:1 1 100%;min-width:0;font-size:13px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;text-shadow:0 1px 2px rgba(0,0,0,.7)}
-.ftcap .mvtag{font-size:10.5px}
-.ftsub{position:absolute;top:5px;left:5px;display:flex;align-items:center;gap:2px;padding:1px 6px 1px 4px;border-radius:8px;background:rgba(0,0,0,.62);color:#fff;font-size:11px;line-height:1.5;pointer-events:none}
-.ftsub .ic{width:13px;height:13px;color:var(--keep)}
-.ftcell .fadd{top:4px;right:4px;width:32px;height:32px;margin-top:0;border-radius:16px;background:rgba(0,0,0,.45);color:rgba(255,255,255,.85)}
-.ftcell .fadd .ic{width:19px;height:19px}
+.ftcap{position:absolute;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;align-items:flex-end;gap:2px 4px;padding:16px 5px 5px 6px;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.82) 55%);color:#fff;pointer-events:none}
+.ftcap .nm{flex:1 1 100%;min-width:0;font-size:12.5px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;text-shadow:0 1px 2px rgba(0,0,0,.7)}
+.ftcap .mvtag{padding:0 5px;font-size:10.5px}
+.ftsub{position:absolute;top:4px;left:4px;display:flex;align-items:center;gap:2px;padding:1px 5px 1px 3px;border-radius:8px;background:rgba(0,0,0,.62);color:#fff;font-size:10.5px;line-height:1.5;pointer-events:none}
+.ftsub .ic{width:12px;height:12px;color:var(--keep)}
+.ftcell .fadd{top:4px;right:4px;width:28px;height:28px;margin-top:0;border-radius:14px;background:rgba(0,0,0,.45);color:rgba(255,255,255,.85)}
+.ftcell .fadd::after{content:'';position:absolute;inset:-6px}
+.ftcell .fadd .ic{width:17px;height:17px}
 .ftcell .fadd[aria-expanded="true"]{background:var(--keep);color:var(--keep-ink)}
 .fttile.hit{box-shadow:0 0 0 2px var(--keep)}
 .fttile.hit .nm{color:#d6ebff}
@@ -1670,7 +1671,7 @@ function openMoveSheet() {
     t.querySelector('.nm').textContent = d.name;
     const cap = t.querySelector('.ftcap');
     if (lib.real && !lib.real.has(pathOf(d).join('/'))) cap.insertAdjacentHTML('beforeend', '<span class="mvtag">作成予定</span>');
-    if (d === cwd) { t.classList.add('cur'); t.setAttribute('aria-disabled', 'true'); cap.insertAdjacentHTML('beforeend', '<span class="mvtag">いまのフォルダ</span>'); }
+    if (d === cwd) { t.classList.add('cur'); t.setAttribute('aria-disabled', 'true'); cap.insertAdjacentHTML('beforeend', '<span class="mvtag">いまここ</span>'); }
     else t.tabIndex = 0;
     t.setAttribute('aria-label', d.name + (d === cwd ? '（いまのフォルダ）' : 'へ移動') + (d.dirs.length ? '・中にフォルダ ' + d.dirs.length : ''));
     if (f) {
