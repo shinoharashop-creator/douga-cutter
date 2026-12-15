@@ -76,6 +76,7 @@ svg{display:block}
   <label class="btn primary" for="dirIn" role="button" tabindex="0"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.2h8.5A1.5 1.5 0 0 1 21 9.7v7.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>フォルダを開く</label>
   <label class="btn" for="fileIn" role="button" tabindex="0"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M7.5 5v14M16.5 5v14M3.5 9.5h4M3.5 14.5h4M16.5 9.5h4M16.5 14.5h4"/></svg>ファイルを選ぶ</label>
   <p class="notice" id="notice" hidden></p>
+  <button class="linkb" id="helpBtn" type="button">困ったとき・使い方</button>
 </section>
 
 <style>
@@ -166,7 +167,7 @@ body.hasbar .items{padding-bottom:96px}
 .sbody{flex:1;min-height:0;overflow-y:auto;padding:2px 10px 10px;overscroll-behavior:contain}
 .panel footer{display:flex;flex-wrap:wrap;gap:8px;padding:8px 12px 12px;border-top:1px solid var(--line)}
 .panel footer:empty{display:none}
-.panel footer .btn{flex:1}
+.panel footer .btn{flex:1 1 auto;white-space:nowrap}
 .newf{display:flex;gap:8px;margin:4px 0 8px}
 .newf input{flex:1;min-width:0;height:42px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#000;color:var(--ink);font:inherit}
 .frow{position:relative;display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 10px;border:0;border-radius:10px;background:none;color:var(--ink);text-align:left;cursor:pointer;overflow:hidden}
@@ -207,6 +208,18 @@ body.hasbar .items{padding-bottom:96px}
 .srow .btn{min-width:88px}
 .ohelp{margin:12px 4px 0;color:var(--mute);font-size:13px;line-height:1.55}
 .ohelp b{color:var(--ink);font-weight:600}
+.ook{margin:2px 2px 10px;padding:9px 11px;border-radius:10px;background:#10233a;color:#bfe0ff;font-size:13.5px;line-height:1.5}
+.owarn b,.ook b{color:inherit}
+.onote{display:block;margin-top:3px;color:#ffd38a;font-size:12.5px;line-height:1.45;white-space:pre-line}
+.olinks{display:flex;flex-wrap:wrap;gap:8px;margin:12px 2px 2px}
+.olinks .btn{flex:none}
+.hsteps{margin:6px 0 4px;padding-left:20px;line-height:1.6}
+.hsec h3{margin:16px 4px 6px;font-size:15px}
+.hq{margin:12px 4px 2px;font-weight:700;font-size:14px}
+.ha{margin:0 4px 4px;color:#c9ced6;font-size:13.5px;line-height:1.55}
+.hsec ul{margin:4px 0;padding-left:22px;color:#c9ced6;font-size:13.5px;line-height:1.6}
+.orgbar.warn .pendt span{color:#ffd38a}
+.linkb{margin:8px auto 0;padding:8px 10px;border:0;background:none;color:var(--mute);font:inherit;font-size:14px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .ltoast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));z-index:50;transform:translate(-50%,10px);width:max-content;max-width:calc(100% - 24px);padding:9px 14px;border-radius:12px;background:rgba(40,44,52,.97);color:#fff;font-size:14px;line-height:1.45;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
 .ltoast.on{opacity:1;transform:translate(-50%,0)}
 .items.moving{will-change:transform}
@@ -379,6 +392,9 @@ let strays = new Set();                      // 書き出しの一時ファイ�
 const newDirs = new Set();                   // 作る予定のフォルダ（開いたフォルダの中での場所）
 const merges = [];                           // 結合の予定：{ path（できるファイルの場所）, files（元のPDF、順番どおり）, del（元を消す） }
 let handedAt = 0;                            // Scriptableに渡したのに、開き直しても元のままだった書き出し（渡した時刻）
+let recState = null;                         // 開き直したときのScriptableの結果：{ at, ok, norec, noFile }
+const opNotes = new Map();                   // 予定ごとの、Scriptableでできなかった理由（'種類|場所' → { why, msg }）
+let returnHint = false;                      // Scriptableに渡したあと、戻ってきたら「開き直す」を知らせる
 let allFiles = [], libFromDir = false, rootName = '', organizing = false, selNode = null, sentOps = '';
 const marksBy = new Map();
 
@@ -1046,6 +1062,12 @@ function openSortSheet() {
   help.className = 'ohelp';
   help.textContent = '作成日は、ファイルの中に記録された日時です（動画は撮影や書き出しの日時、PDFは作った日時）。記録がないものは更新日で並べます。フォルダは中のファイルで並べます（日付はいちばん新しいもの、長さは数）。';
   box.appendChild(help);
+  const hb = document.createElement('button');
+  hb.type = 'button';
+  hb.className = 'linkb';
+  hb.textContent = '困ったとき・使い方（元に戻す方法など）';
+  hb.addEventListener('click', openHelpSheet);
+  box.appendChild(hb);
 }
 function setSort(k, desc) {
   sortBy = { k, desc };
@@ -1057,6 +1079,7 @@ function setSort(k, desc) {
   ltoast(sortLabel() + 'で並べました', 1800);
 }
 $('sortBtn').addEventListener('click', openSortSheet);
+$('helpBtn').addEventListener('click', () => openHelpSheet());
 /* フォルダの帯に並べるもの：そのフォルダの動画とPDF（一覧と同じ順）、続けてサブフォルダの中身を順に。横にスクロールして全部見られる */
 const STRIP_CAP = 500;
 function stripOf(d) {
@@ -1200,6 +1223,7 @@ function goUp() {
    「実行」で内容をまとめて Scriptable のスクリプト「動画カッター整理」に渡す。スクリプトが本当に動かす。
    予定はこの端末に保存し、フォルダを開き直したときに、もう済んだもの（元の場所にファイルが無いもの）は消し、まだのものは残す */
 const ORG_SCRIPT = '動画カッター整理';
+const RECORD = '動画カッター記録.json';   // Scriptableが結果を書くファイル（開いたフォルダのいちばん上）
 const liveFiles = () => (gone.size || strays.size ? allFiles.filter((f) => !gone.has(f) && !strays.has(f)) : allFiles);
 const inRoot = (p) => p.split('/').slice(1).join('/');   // 開いたフォルダ自身の名前を除いた場所
 const dirOf = (p) => p.split('/').slice(0, -1).join('/');
@@ -1227,6 +1251,35 @@ function opsList() {   // フォルダ作成。1つのファイルについて�
 }
 const sigOf = (o) => o.op + '|' + o.path + '|' + JSON.stringify(o.op === 'cut' ? o.segs : o.op === 'merge' ? [o.from, o.dels] : o.del);
 const expKey = () => 'vc-exp|' + rootName;
+/* Scriptableに渡した記録（いつ・どの番号で・どの予定を）：開き直したときに、Scriptableの結果と照らし合わせる */
+const handKey = () => 'vc-hand|' + rootName;
+function handLoad() {
+  try {
+    const a = JSON.parse(localStorage.getItem(handKey()) || '[]');
+    return Array.isArray(a) ? a.filter((h) => h && typeof h.id === 'string' && Array.isArray(h.items) && Date.now() - (h.at || 0) < 14 * 864e5) : [];
+  } catch (e) { return []; }
+}
+const handSave = (a) => { try { if (a.length) localStorage.setItem(handKey(), JSON.stringify(a.slice(0, 10))); else localStorage.removeItem(handKey()); } catch (e) {} };
+const newHandId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function handPush(id, kind, data) {
+  let ops = [];
+  try { ops = JSON.parse(data).ops; } catch (e) {}
+  const items = ops.filter((o) => o.op !== 'tmp').map((o) => ({ op: o.op, path: o.path }));
+  handSave([{ id, at: Date.now(), kind, items }].concat(handLoad().filter((h) => h.id !== id)));
+}
+/* 開いたフォルダの見本：中のファイルをいくつか（場所・大きさ・日時）。Scriptableが同じ名前の別のフォルダと見分けるのに使う */
+let printBase = null;   // 見本にするファイル（開いたフォルダごとに1回だけ並べる）
+function folderPrint(skip) {
+  if (!printBase || printBase.of !== allFiles) {
+    const list = allFiles.filter((f) => !hiddenPath(f) && f.name !== RECORD && !STRAY_RE.test(f.name.normalize('NFC')));
+    list.sort((a, b) => coll.compare(origOf(a), origOf(b)));
+    printBase = { of: allFiles, list };
+  }
+  const fs = skip.size ? printBase.list.filter((f) => !skip.has(inRoot(origOf(f)))) : printBase.list;
+  const n = Math.min(24, fs.length), out = [];
+  for (let i = 0; i < n; i++) { const f = fs[Math.floor(i * fs.length / n)]; out.push([inRoot(origOf(f)), f.size, f.lastModified]); }
+  return out;
+}
 function exportedOK() {   // まとめて書き出した中身が、いまの予定と同じか
   const need = opsList().filter(isBuild);
   if (!need.length) return true;
@@ -1245,16 +1298,47 @@ function dropMerges(f) {
   }
 }
 const opsKey = () => 'vc-ops|' + rootName;
+/* 予定は、作ったフォルダの見本といっしょに残す。同じ名前でも中身の違うフォルダを開いたときは、その予定を出さずにしまっておき、
+   元のフォルダを開いたときに戻す（同じ名前のフォルダ2つまで） */
+const SLOT = ['vc-ops|', 'vc-exp|', 'vc-hand|', 'vc-fp|'];
+function printMatch(fp) {   // 見本のファイルが、いま開いているフォルダにどれだけあるか（0〜1）。見本が少なければ 1
+  if (!Array.isArray(fp) || fp.length < 3) return 1;
+  const at = new Map(allFiles.map((f) => [inRoot(origOf(f)), f]));
+  let hit = 0;
+  for (const x of fp) { const f = Array.isArray(x) && at.get(x[0]); if (f && f.size === x[1]) hit++; }
+  return hit / fp.length;
+}
+let otherPlans = 0;   // 同じ名前の別のフォルダの予定をしまった件数（開いたときに知らせる）
+function sameFolderCheck() {
+  otherPlans = 0;
+  const get = (k) => { try { return JSON.parse(localStorage.getItem(k + rootName) || 'null'); } catch (e) { return null; } };
+  const put = (k, v) => { try { if (v == null) localStorage.removeItem(k + rootName); else localStorage.setItem(k + rootName, v); } catch (e) {} };
+  const raw = (k) => { try { return localStorage.getItem(k + rootName); } catch (e) { return null; } };
+  const ops = get('vc-ops|'), bops = get('bak:vc-ops|');
+  const has = (a) => Array.isArray(a) && a.length > 0;
+  const swap = () => { for (const k of SLOT) { const a = raw(k), b = raw('bak:' + k); put(k, b); put('bak:' + k, a); } };
+  /* 同じフォルダなら、予定で変わるもの以外のファイルはほぼそのまま。8割そろわなければ別のフォルダとみる */
+  if (has(ops) && printMatch(get('vc-fp|')) < 0.8) {   // いまの予定は、同じ名前の別のフォルダのもの
+    otherPlans = ops.length;
+    if (has(bops) && printMatch(get('bak:vc-fp|')) >= 0.8) swap();   // しまってあったのが、このフォルダの予定
+    else { for (const k of SLOT) { put('bak:' + k, raw(k)); put(k, null); } }
+  } else if (!has(ops) && has(bops) && printMatch(get('bak:vc-fp|')) >= 0.8) swap();
+}
 function saveOps() {
   if (!rootName) return;
   const ops = plainOps();
   try {
-    if (ops.length) localStorage.setItem(opsKey(), JSON.stringify(ops)); else localStorage.removeItem(opsKey());
+    if (ops.length) {   // 見本には、予定で変わるファイルは入れない（実行したあとも、同じフォルダと分かるように）
+      localStorage.setItem(opsKey(), JSON.stringify(ops));
+      localStorage.setItem('vc-fp|' + rootName, JSON.stringify(folderPrint(new Set(ops.flatMap((o) => [o.path].concat(Array.isArray(o.from) ? o.from : []))))));
+    }
+    else { localStorage.removeItem(opsKey()); localStorage.removeItem('vc-fp|' + rootName); }
     if (exported) localStorage.setItem(expKey(), JSON.stringify(exported)); else localStorage.removeItem(expKey());
   } catch (e) {}
   updateOrgUI();
 }
 function restoreOps() {
+  sameFolderCheck();
   let ops = [];
   try { ops = JSON.parse(localStorage.getItem(opsKey()) || '[]'); } catch (e) {}
   try { exported = JSON.parse(localStorage.getItem(expKey()) || 'null'); } catch (e) { exported = null; }
@@ -1293,16 +1377,70 @@ function restoreOps() {
     if (Array.isArray(exported.items)) tmpRemember(exported.items.map((x) => x.name).concat(exported.manifest ? [exported.manifest] : []));
     exported = null;
   } else if (exported) {
-    /* 渡したのに元のファイルがそのまま。書き出したファイルがこのフォルダに保存されていれば「仕上げ」で使えるので残す。
-       なければ（共有シートで Scriptable に直接渡した）、もう一度書き出して渡すしかないので、渡したことは忘れて知らせる */
-    const here = new Set(allFiles.map((f) => f.name.normalize('NFC')));
-    if (!exported.items.every((x) => here.has(String(x.name).normalize('NFC')))) {
-      handedAt = exported.at || Date.now();
-      tmpRemember(exported.items.map((x) => x.name).concat(exported.manifest ? [exported.manifest] : []));
-      exported = null;
-    }
+    /* 渡したのに元のファイルがそのまま：書き出したものは Scriptable の受け取り箱に残っているので（第5版）、覚えたままにして
+       「Scriptableで続ける」で渡せるようにする。どうなったかは、開き直したあと Scriptable の結果（記録）から出す */
+    handedAt = exported.at || Date.now();
   }
   saveOps();
+}
+/* Scriptableでできなかった理由と、ここですること（Scriptableの記録の why から） */
+const WHY = {
+  staged: ['書き出したファイルがScriptableに届いていません', '「もう一度渡す」を押し、共有シートで「Run Script」→「' + ORG_SCRIPT + '」を選んでください'],
+  orig: ['元のファイルがありません（ファイルアプリで名前を変えた・動かした・消した）', 'この予定を取り消して、開き直してから作り直してください'],
+  diff: ['元のファイルが、編集したあとにほかで変わっていました', 'この予定を取り消して、開き直してからもう一度編集してください'],
+  missing: ['ファイルがありません（ファイルアプリで名前を変えた・動かした・消した）', 'この予定を取り消してください'],
+  cancel: ['Scriptableでキャンセルしました', 'するときは「Scriptableで続ける」を押してください'],
+  write: ['書き込めませんでした（空き容量が足りないか、フォルダにアクセスできません）', 'iPhoneの空き容量を確かめてから「Scriptableで続ける」を押してください'],
+  stopped: ['途中で止まりました', '「Scriptableで続ける」を押してください'],
+  other: ['うまくいきませんでした', '「Scriptableで続ける」を押してください。続くときは、この予定を取り消してやり直してください'],
+};
+const opKey = (op, path) => (op === 'cut' || op === 'pages' || op === 'put' ? 'put' : op === 'merge' || op === 'add' ? 'add' : op) + '|' + path;
+const hhmm = (at) => { const d = new Date(at); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
+/* 開き直したとき：Scriptableの結果（このフォルダの「動画カッター記録.json」）を、渡した記録と照らし合わせる */
+async function checkRecord() {
+  const root = rootName, hands = handLoad();
+  if (!hands.length) return;
+  const rf = allFiles.find((f) => origOf(f) === root + '/' + RECORD);
+  let runs = [];
+  if (rf) { try { const j = JSON.parse(await rf.text()); if (j && Array.isArray(j.runs)) runs = j.runs.filter((r) => r && Array.isArray(r.items)); } catch (e) {} }
+  if (root !== rootName) return;   // その間に別のフォルダを開いた
+  let dropped = false;
+  const runOf = (h) => runs.filter((x) => x.id === h.id).pop();
+  for (const h of hands) {   // 置き換え済みとScriptableが書いているのに、まだ予定に残っているもの：済んだことにする
+    const r = runOf(h);
+    if (r) for (const it of r.items) if (it.op === 'put' && (it.r === 'ok' || it.r === 'already')) {
+      const f = allFiles.find((x) => inRoot(origOf(x)) === it.path);
+      if (f && (cuts.delete(f) | pdel.delete(f))) dropped = true;
+    }
+  }
+  if (dropped) {
+    if (exported && !opsList().some(isBuild)) { tmpRemember(exported.items.map((x) => x.name)); exported = null; }
+    saveOps();
+    relib(window.scrollY);
+  }
+  const queued = new Set(opsList().map((o) => opKey(o.op, o.path)));
+  opNotes.clear();
+  const keep = [];
+  for (const h of hands) {   // 新しい順
+    const r = runOf(h);
+    if (r) for (const it of r.items) {
+      if (it.r === 'ok' || it.r === 'already') continue;
+      const k = opKey(it.op, it.path);
+      if (queued.has(k) && !opNotes.has(k)) opNotes.set(k, { why: it.r === 'cancel' ? 'cancel' : it.why || 'other', msg: it.msg || '' });
+    }
+    if (h.items.some((it) => queued.has(opKey(it.op, it.path)))) keep.push(h);
+  }
+  handSave(keep);
+  const h0 = hands[0], r0 = runOf(h0), left0 = h0.items.some((it) => queued.has(opKey(it.op, it.path)));
+  if (r0) recState = { at: r0.at || h0.at, ok: r0.items.filter((it) => it.r === 'ok' || it.r === 'already').length, norec: false };
+  else if (left0) recState = { at: h0.at, ok: 0, norec: true, noFile: !rf };
+  else recState = null;
+  if (recState && !recState.norec && !opNotes.size) {   // 全部できた
+    ltoast('Scriptableで全部できました（' + recState.ok + '件）', 4000);
+    recState = null; handedAt = 0;
+  } else if (opNotes.size) ltoast('Scriptableでできなかったものが ' + opNotes.size + '件あります。下の「整理」で理由とすることを見てください', 7000);
+  else if (recState && recState.norec) ltoast('Scriptableの結果がありません。下の「整理」を開いてください', 6000);
+  updateOrgUI();
 }
 /* 書き出しの一時ファイル
    ・渡した名前は控えておき（30日・200件まで）、Scriptableに「見つけたら消す」ものとして渡す（フォルダの隣に保存されたものなど）
@@ -1395,9 +1533,10 @@ function updateOrgUI() {
     const nt = ops.filter((o) => o.op === 'tmp').length, nk = ops.filter((o) => o.op === 'mkdir').length, nb = ops.filter((o) => o.op === 'merge').length;
     const nx = ops.length - nd - nm - nt - nk - nb;
     const sent = sentOps === JSON.stringify(ops);
-    $('pendT').textContent = sent ? 'Scriptableで終わったら、フォルダを開き直してください'
+    $('pendT').textContent = sent ? 'Scriptableで終わったら「開き直す」'
       : '整理 ' + ops.length + '件（' + [nk ? 'フォルダ作成 ' + nk : '', nx ? '書き出し ' + nx : '', nb ? '結合 ' + nb : '', nd ? '削除 ' + nd : '', nm ? '移動 ' + nm : '', nt ? '片付け ' + nt : ''].filter(Boolean).join('・') + '）'
-        + (handedAt && (nx || nb) ? '・置き換え未完了' : '');
+        + (opNotes.size ? '・できなかった ' + opNotes.size + '件' : recState && recState.norec ? '・Scriptableの結果なし' : '');
+    $('pendBar').classList.toggle('warn', !sent && (opNotes.size > 0 || !!(recState && recState.norec)));
     $('pendRun').hidden = sent;
     $('pendReopen').hidden = !sent;
   }
@@ -1684,11 +1823,22 @@ function openPendSheet() {
   const ops = opsList();
   if (!ops.length) { sheetClose(); return; }
   const box = sheetOpen('整理の内容（' + ops.length + '件）');
-  if (handedAt && ops.some(isBuild)) {
-    const n = document.createElement('p');
+  if (recState && recState.norec) {   // 渡したのに、Scriptableの結果がない
+    const n = document.createElement('div');
     n.className = 'owarn';
-    const t = new Date(handedAt);
-    n.textContent = t.getHours() + ':' + String(t.getMinutes()).padStart(2, '0') + 'にScriptableへ渡した書き出しが、開き直しても元のファイルのままでした。Scriptableの最後のメッセージ（「場所」と、できなかった理由）を確かめてから、もう一度「実行」してください。';
+    const b = document.createElement('b');
+    b.textContent = hhmm(recState.at) + 'にScriptableへ渡しましたが、このフォルダにScriptableの結果がありません。';
+    n.append(b, document.createElement('br'), recState.noFile
+      ? 'このフォルダには、Scriptableの結果が一度も書かれていません。Scriptableで実行されなかったか、Scriptableのスクリプトが古い（第5版より前）かもしれません。'
+      : 'Scriptableで実行されなかったか（共有シートで別のものを選んだ・途中で閉じた）、まだ終わっていないようです。');
+    stepsTo(n, ['下の「Scriptableで続ける」を押す', 'Scriptableで「受け取っていません」と出たら、ここに戻って「もう一度渡す」を押し、共有シートで「Run Script」→「<b></b>」を選ぶ'], ORG_SCRIPT);
+    box.appendChild(n);
+  } else if (opNotes.size) {   // Scriptableで、できなかったものがある
+    const n = document.createElement('div');
+    n.className = 'owarn';
+    const b = document.createElement('b');
+    b.textContent = hhmm(recState ? recState.at : Date.now()) + 'のScriptableの結果：できなかったもの ' + opNotes.size + '件';
+    n.append(b, document.createElement('br'), 'それぞれの下に、理由とすることを出しています。');
     box.appendChild(n);
   }
   for (const o of ops) {
@@ -1703,7 +1853,15 @@ function openPendSheet() {
       : o.op === 'cut' ? o.path + '（' + o.segs.length + '区間・' + fmt(o.segs.reduce((a, g) => a + g.e - g.s, 0)) + '）'
       : o.op === 'pages' ? o.path + '（' + o.del.length + 'ページを削除）'
       : o.path + ' → ' + (o.to || rootName) + '/' + (o.name !== baseOf(o.path) ? o.name : '');
+    const nt = opNotes.get(opKey(o.op, o.path));
+    if (nt) {
+      const w = WHY[nt.why] || WHY.other, sp = document.createElement('span');
+      sp.className = 'onote';
+      sp.textContent = '理由：' + w[0] + (nt.msg && (nt.why === 'other' || nt.why === 'write') ? '（' + nt.msg + '）' : '') + '\nすること：' + w[1];
+      r.querySelector('.opt').appendChild(sp);
+    }
     r.querySelector('button').addEventListener('click', () => {
+      opNotes.delete(opKey(o.op, o.path));
       if (o.op === 'cut') cuts.delete(o.f);
       else if (o.op === 'pages') pdel.delete(o.f);
       else if (o.op === 'tmp') { strays.delete(o.f); keepStrays([o.f]); }
@@ -1716,21 +1874,92 @@ function openPendSheet() {
     });
     box.appendChild(r);
   }
-  const help = document.createElement('p');
+  const help = document.createElement('div');
   help.className = 'ohelp';
-  help.innerHTML = '「実行」で書き出しを作り、「保存」で開く共有シートから「Run Script」→「<b></b>」を選ぶと、Scriptableがまとめてフォルダ作成・置き換え・移動・削除します（削除と移動があるときだけ、Scriptableで1回確かめます）。削除したファイルは元に戻せません。「片付け」は、前の書き出しで残った一時ファイルです。<br>初めて使うとき：Scriptableにスクリプト「<b></b>」を入れ、Scriptableの設定の<b>File Bookmarks</b>に、このフォルダ「<b></b>」かその親のフォルダを追加しておいてください。';
+  help.innerHTML = '「実行」で書き出しを作り、「保存」で開く共有シートから「Run Script」→「<b></b>」を選ぶと、Scriptableがまとめて実行します（削除と移動があるときだけ、Scriptableで1回確かめます）。削除・置き換えの前のファイルは7日間、Scriptableで「<b></b>」を開いて「元に戻す」で戻せます。「片付け」は、前の書き出しで残った一時ファイルです。';
   const bs = help.querySelectorAll('b');
   bs[0].textContent = bs[1].textContent = ORG_SCRIPT;
-  bs[3].textContent = rootName;
   box.appendChild(help);
+  const links = document.createElement('div');
+  links.className = 'olinks';
+  for (const [label, fn] of [['困ったとき', openHelpSheet], ['内容をコピー', copyOps]]) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn sm';
+    b.textContent = label;
+    b.addEventListener('click', fn);
+    links.appendChild(b);
+  }
+  box.appendChild(links);
   sheetBtn('すべて取り消す', '', () => {
     keepStrays([...strays]); tmpClear();   // 片付けも取り消したまま（開き直しても戻さない）
     gone.clear(); vpath.clear(); cuts.clear(); pdel.clear(); strays.clear(); newDirs.clear(); merges.length = 0; exported = null;
+    handSave([]); opNotes.clear(); recState = null; handedAt = 0;
     saveOps(); sheetClose(); relib(window.scrollY);
   });
-  sheetBtn('内容をコピー', '', copyOps);
-  if (exported && ops.some((o) => o.op === 'cut' || o.op === 'pages')) sheetBtn('書き出し直す', '', () => { exported = null; saveOps(); openExportSheet(); });
-  sheetBtn(exportedOK() ? 'Scriptableで実行' : '書き出して実行', 'primary', () => { sheetClose(); runOps(); });
+  const h0 = handLoad()[0];
+  const cont = !!(h0 && exportedOK() && ((recState && recState.norec) || opNotes.size));   // 渡したものの続き（Scriptableに残っている）
+  if (exported && ops.some(isBuild)) sheetBtn('もう一度渡す', '', () => { exported = null; saveOps(); openExportSheet(); });
+  sheetBtn(cont ? 'Scriptableで続ける' : exportedOK() ? 'Scriptableで実行' : '書き出して実行', 'primary', () => { sheetClose(); runOps(false, cont ? h0.id : null); });
+}
+/* 手順の番号つきリスト。'<b></b>' のところに b を太字で入れる */
+function stepsTo(el, steps, b) {
+  const ol = document.createElement('ol');
+  ol.className = 'hsteps';
+  for (const t of steps) {
+    const li = document.createElement('li'), parts = t.split('<b></b>');
+    li.append(parts[0]);
+    for (let i = 1; i < parts.length; i++) { const x = document.createElement('b'); x.textContent = b; li.append(x, parts[i]); }
+    ol.appendChild(li);
+  }
+  el.appendChild(ol);
+}
+/* 困ったとき：出るメッセージと、すること */
+function openHelpSheet() {
+  const box = sheetOpen('困ったとき');
+  const S = ORG_SCRIPT;
+  const sec = (title) => { const d = document.createElement('div'); d.className = 'hsec'; const h = document.createElement('h3'); h.textContent = title; d.appendChild(h); box.appendChild(d); return d; };
+  const qa = (d, q, a) => { const p = document.createElement('p'); p.className = 'hq'; p.textContent = q; const r = document.createElement('p'); r.className = 'ha'; r.textContent = a; d.append(p, r); };
+  const ul = (d, items) => { const u = document.createElement('ul'); for (const t of items) { const li = document.createElement('li'); li.textContent = t; u.appendChild(li); } d.appendChild(u); };
+  const flow = sec('いつもの流れ');
+  stepsTo(flow, ['整理で予定を作る（編集・移動・削除など）→ 下のバーの「実行」',
+    '書き出しができたら「保存」→ 共有シートで「Run Script」→「<b></b>」',
+    'Scriptableで終わったら「OK」→ ここに戻って「開き直す」で同じフォルダを選ぶ',
+    'できなかったものがあれば「整理」に理由とすることが出る'], S);
+  const note = document.createElement('p');
+  note.className = 'ha';
+  note.textContent = '書き出しのない予定（移動・削除だけ）は、「実行」でそのままScriptableが開きます。';
+  flow.appendChild(note);
+  const prep = sec('最初の準備（1回だけ）');
+  ul(prep, ['Scriptableにスクリプト「' + S + '」を入れる（名前はそのまま）',
+    'Scriptableの設定 → File Bookmarks →「＋」で、このアプリで開くフォルダ（またはその親）を追加。しなくても、Scriptableでその場で「フォルダを選ぶ」で選べます',
+    '共有シートに「Run Script」が見えないとき：共有シートのいちばん下の「アクションを編集」で「Run Script」をオン']);
+  const qs = sec('こんなときは');
+  for (const [q, a] of [
+    ['「実行」を押してもScriptableが開かない', 'Scriptableが入っているか、スクリプトの名前がちょうど「' + S + '」か確かめてください。'],
+    ['共有シートに「Run Script」がない', '共有シートのいちばん下の「アクションを編集」→「Run Script」をオン。それでもなければ、Scriptableが入っているか確かめてください。'],
+    ['「Run Script」の中に「' + S + '」がない', 'Scriptableに「' + S + '」という名前でスクリプトが入っているか確かめてください（名前が少しでも違うと出ません）。'],
+    ['Scriptableで「フォルダが見つかりません」', 'その画面の「フォルダを選ぶ」で、このアプリで開いているフォルダを選んでください。毎回聞かれないように、Scriptableの設定 → File Bookmarks に追加しておくと楽です。'],
+    ['Scriptableで「受け取っていません」／開き直すと「Scriptableの結果がありません」', '共有シートで「Run Script」以外を選んだか、途中で閉じたためです。「整理」→「Scriptableで続ける」。それでも「受け取っていません」なら「もう一度渡す」。'],
+    ['開き直すと毎回「結果が一度も書かれていません」', 'Scriptableのスクリプトが古いです。新しい「' + S + '」（第5版）に入れ替えてください。'],
+    ['「元のファイルがありません」', 'ファイルアプリで名前を変えた・動かした・消したためです。その予定を取り消し、開き直してから作り直してください。'],
+    ['「編集したあとにほかで変わっていました」', 'その予定を取り消し、開き直してから、もう一度編集してください。'],
+    ['Scriptableで「もう済んでいます」', '何もしなくて大丈夫です。ここに戻って「開き直す」だけ。'],
+    ['Scriptableで「まだ終わっていません」「実行しませんでした」', '受け取ったものはScriptableに14日間残っています。Scriptableで「' + S + '」を実行 →「続きを実行」。'],
+    ['間違えて削除・置き換えしてしまった', '7日以内なら、Scriptableで「' + S + '」を実行 →「元に戻す…」→ その実行を選ぶと、全部元に戻ります。'],
+    ['書き出しが「できません」', 'その動画・PDFは書き出せません（形式に対応していない・壊れている・大きすぎる）。その予定を取り消してください。'],
+    ['書き出しの途中で、アプリが最初の画面に戻った', '予定は残っています。フォルダを開き直して、もう一度「実行」してください。'],
+    ['開いたら「前の予定は、同じ名前の別のフォルダで作ったもの」と出た', '同じ名前のフォルダが2つあるためです。予定を作ったほうのフォルダを開くと、予定が戻ります。'],
+    ['Scriptableで「Always Run in App」と出た', 'Scriptableで「' + S + '」を開き、設定 →「Always Run in App」をオン。そのあと、もう一度「保存」から渡してください。'],
+    ['Scriptableで何が起きたか分からない', 'Scriptableで「' + S + '」を実行 →「準備を確かめる」で、最近の実行・ブックマーク・受け取り箱が見られます。'],
+  ]) qa(qs, q, a);
+  const safe = sec('安全のしくみ');
+  ul(safe, ['削除・置き換えの前のファイルは、7日間そのフォルダの隠しフォルダに残り、Scriptableの「元に戻す」で戻せます',
+    '同じ予定を2回渡しても、二度は実行しません',
+    '同じ名前の別のフォルダは、中のファイルで見分けて使いません',
+    'Scriptableに渡したものは、終わるまで（14日まで）Scriptableに残るので、やり直しは「Scriptableで続ける」だけ',
+    '元のファイルが、編集したあとにほかで変わっていたら、Scriptableは触らずに聞きます']);
+  sheetBtn('閉じる', 'primary', sheetClose);
 }
 $('pendOpen').addEventListener('click', openPendSheet);
 $('pendRun').addEventListener('click', () => runOps());
@@ -1740,7 +1969,7 @@ $('pendRun').addEventListener('click', () => runOps());
 /* 書き出したファイルの名前は「書き出し-<印>-元の名前」。印は中身（区間やページ、元のファイル）から決まるので、
    何度書き出しても同じ中身なら同じ名前になり、取り違えない。
    共有シートで「Run Script」→「動画カッター整理」を選ぶと、ファイルと内容（書き出し-…-整理.txt）がそのままScriptableに渡る。
-   「ファイルに保存」した場合は、あとで「Scriptableで仕上げる」を押すと、Scriptableが名前で探して置き換える */
+   「ファイルに保存」してしまった場合も、開き直して「Scriptableで続ける」を押すと、Scriptableが名前で探して置き換える */
 const hash6 = (str) => {
   let h = 0x811c9dc5;
   for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
@@ -1824,7 +2053,7 @@ async function openExportSheet() {
   const need = opsList().filter(isBuild);
   if (!need.length) { runOps(true); return; }
   const box = sheetOpen('まとめて書き出し（' + need.length + '件）');
-  const ui = { stat: document.createElement('p'), bar: null, help: document.createElement('p') };
+  const ui = { stat: document.createElement('p'), bar: null, help: document.createElement('div') };
   ui.stat.className = 'xstat';
   box.appendChild(ui.stat);
   ui.bar = pbar(box);
@@ -1856,7 +2085,7 @@ async function openExportSheet() {
       st.textContent = fmtSize(blob.size);
     } catch (e) {
       rows[i].classList.add('ng');
-      st.textContent = 'できません：' + ((e && e.message) || e);
+      st.textContent = 'できません：' + whyBuild(e, o);
     }
   }
   if (run !== expRun) return;
@@ -1871,42 +2100,57 @@ async function openExportSheet() {
     return;
   }
   ui.stat.textContent = 'できました（' + built.length + '件・合計 ' + fmtSize(total) + '）';
-  ui.help.textContent = '「保存」を押すと共有シートが開きます。「Run Script」→「動画カッター整理」を選ぶと、Scriptableがそのまま元のファイルと置き換えます（結合したPDFは新しいファイルとして置き、移動・削除の予定もいっしょに）。'
-    + (built.length < need.length ? 'できなかったものは、予定に残ります（結合できなかったときは、元のPDFも消しません）。' : '');
+  ui.help.textContent = '「保存」を押すと共有シートが開きます。「Run Script」→「' + ORG_SCRIPT + '」を選ぶと、Scriptableが元のファイルと置き換えます（結合したPDFは新しいファイルとして置き、移動・削除の予定もいっしょに）。'
+    + (built.length < need.length ? 'できなかったものは予定に残ります（結合できなかったときは、元のPDFも消しません）。理由を見て、その予定を取り消してください。' : '');
   expBuilt = { built, total };
   ui.btn.disabled = false;
+}
+/* 書き出せなかった理由を、分かることばで */
+function whyBuild(e, o) {
+  const m = String((e && e.message) || e || '');
+  if (/memory|メモリ|allocation|RangeError|too large|array buffer/i.test(m)) return '大きすぎます（区間を減らすか、分けて書き出してください）';
+  if (/password|encrypt|暗号/i.test(m)) return '鍵のかかったPDFは編集できません';
+  if (o.op === 'cut' && /moov|mdat|box|format|codec|対応|unsupported|parse|invalid|demux|decode/i.test(m)) return 'この動画の形式には対応していません（予定を取り消してください）';
+  if (o.op !== 'cut' && /pdf|xref|parse|invalid|trailer/i.test(m)) return 'このPDFは読めません（壊れているかもしれません）';
+  return m || '理由が分かりません';
 }
 function saveExports(ui) {
   const job = expBuilt;
   if (!job || ui.btn.disabled) return;
   const have = new Map(job.built.map((b) => [sigOf(b.o), b.file.name]));
-  const data = opsData(have);
+  const hid = newHandId();
+  const data = opsData(have, hid);
   const mname = '書き出し-' + hash6(data) + '-整理.txt';
   const manifest = new File([JSON.stringify(Object.assign(JSON.parse(data), { manifest: mname }))], mname, { type: 'text/plain' });
   const media = job.built.map((b) => b.file);
-  const done = (withManifest) => {   // 渡し終わった：書き出したものを覚えておく（ファイルに保存した場合の「仕上げ」と、開き直したときのため）
+  const done = (withManifest) => {   // 渡し終わった：書き出したものを覚えておく（開き直したときに、Scriptableの結果と照らし合わせる）
     rememberHandedMk();
-    exported = { at: Date.now(), items: job.built.map((b) => ({ sig: sigOf(b.o), name: b.file.name, path: b.o.path })), manifest: withManifest ? mname : undefined };
+    exported = { at: Date.now(), id: hid, items: job.built.map((b) => ({ sig: sigOf(b.o), name: b.file.name, path: b.o.path })), manifest: withManifest ? mname : undefined };
     tmpRemember(media.map((f) => f.name).concat(withManifest ? [mname] : []));   // 保存されたまま残ったら、あとで片付ける
+    handPush(hid, 'share', data);
     sentOps = JSON.stringify(plainOps());
+    returnHint = true;
     saveOps();
     setBar(ui.bar, 1);
     ui.stat.textContent = '渡しました';
-    ui.help.textContent = 'Scriptableで終わったら、ここに戻って「開き直す」で同じフォルダを選び直してください。共有シートで「ファイルに保存」を選んだときは、このフォルダ「' + rootName + '」の中に保存してから「Scriptableで仕上げる」を押してください。';
+    ui.help.textContent = '';
+    stepsTo(ui.help, ['Scriptableが開いたら、終わるまで待つ（「終わりました」などが出たら「OK」）',
+      'ここに戻って「開き直して結果を見る」を押し、同じフォルダ「<b></b>」を選ぶ',
+      'できなかったものがあれば、理由とすることが出ます'], rootName);
     $('sheetF').textContent = '';
+    sheetBtn('困ったとき', '', openHelpSheet);
     const re = document.createElement('label');
-    re.className = 'btn sm';
+    re.className = 'btn sm primary';
     re.htmlFor = 'dirIn';
-    re.textContent = '開き直す';
+    re.textContent = '開き直して結果を見る';
     $('sheetF').appendChild(re);
-    sheetBtn('Scriptableで仕上げる', 'primary', () => { sheetClose(); runOps(true); });
   };
   const failed = (msg) => {
     ui.btn.disabled = false;
     setBar(ui.bar, 1);
     ui.stat.textContent = msg;
   };
-  if (window.claude && typeof window.claude.use === 'function') {   // Claudeの中：1つずつ保存（Scriptableへは「仕上げ」で渡す）
+  if (window.claude && typeof window.claude.use === 'function') {   // Claudeの中：1つずつ保存（Scriptableへは「Scriptableで続ける」で渡す）
     ui.btn.disabled = true;
     busyBar(ui.bar);
     ui.stat.textContent = '保存しています…';
@@ -1928,7 +2172,7 @@ function saveExports(ui) {
     try { p = navigator.share({ files }); } catch (e) { p = Promise.reject(e); }   // 押した操作の中で呼ぶ
     p.then(() => done(true), (e) => {
       if (e && e.name === 'AbortError') { failed('共有をやめました。もう一度「保存」を押せます'); return; }
-      failed('共有できませんでした' + (e && e.message ? '（' + e.message + '）' : ''));
+      failed('共有できませんでした' + (e && e.message ? '（' + e.message + '）' : '') + '。もう一度「保存」を押してください。続くときは、大きい動画の予定をいくつか取り消して、分けて渡してください');
     });
     return;
   }
@@ -1958,27 +2202,38 @@ function sendOps(have) {   // Scriptableへ渡す内容：書き出したファ�
   return out;
 }
 const exportedMap = () => new Map(((exported && exported.items) || []).map((x) => [x.sig, x.name]));
-function opsData(have) {
+function opsData(have, id) {
   const ops = sendOps(have || exportedMap());
   const puts = new Set(ops.filter((o) => o.op === 'put').map((o) => o.name));
-  const d = { app: 'douga-cutter', v: 3, root: rootName, ops, tmp: tmpLoad().map((x) => x.name).filter((n) => !puts.has(n)).slice(-200) };
+  const d = { app: 'douga-cutter', v: 4, id: id || newHandId(), root: rootName, fp: folderPrint(new Set(ops.map((o) => o.path))), ops,
+    tmp: tmpLoad().map((x) => x.name).filter((n) => !puts.has(n)).slice(-200) };
   if (!have && exported && exported.manifest) d.manifest = exported.manifest;   // 「ファイルに保存」された内容のファイルも片付けてもらう
   return JSON.stringify(d);
 }
-async function copyOps() {
-  try { await navigator.clipboard.writeText(opsData()); ltoast('コピーしました。Scriptableで「' + ORG_SCRIPT + '」を実行すると、この内容で動きます', 5000); }
-  catch (e) { ltoast('コピーできませんでした'); }
+async function copyOps(data) {
+  const d = typeof data === 'string' ? data : opsData();
+  try {
+    await navigator.clipboard.writeText(d);
+    handPush(JSON.parse(d).id, 'copy', d);
+    sentOps = JSON.stringify(plainOps());
+    returnHint = true;
+    updateOrgUI();
+    ltoast('コピーしました。Scriptableで「' + ORG_SCRIPT + '」を実行し、「コピーした内容で実行」を選んでください', 6000);
+  } catch (e) { ltoast('コピーできませんでした'); }
 }
-function runOps(now) {
+function runOps(now, id) {
   const ops = plainOps();
   if (!ops.length) return;
   if (!now && !exportedOK()) { openExportSheet(); return; }   // 書き出しが先
-  const url = 'scriptable:///run?scriptName=' + encodeURIComponent(ORG_SCRIPT) + '&data=' + encodeURIComponent(opsData());
+  const hid = id || newHandId(), data = opsData(null, hid);
+  const url = 'scriptable:///run?scriptName=' + encodeURIComponent(ORG_SCRIPT) + '&data=' + encodeURIComponent(data);
+  handPush(hid, 'url', data);
   sentOps = JSON.stringify(ops);
+  returnHint = true;
   rememberHandedMk();
   window.__vcLastLaunch = url;   // 確認用
   updateOrgUI();
-  if (url.length > 60000) { copyOps(); return; }   // 長すぎるときはコピーで渡す
+  if (url.length > 60000) { copyOps(data); return; }   // 長すぎるときはコピーで渡す
   let ok = true;
   try {
     if (window.top === window) location.href = url;
@@ -2405,7 +2660,7 @@ function useFiles(files, fromDir) {
   if (busy) return;
   sheetClose();
   vpath.clear(); gone.clear(); sel.clear(); cuts.clear(); pdel.clear(); strays = new Set(); newDirs.clear(); merges.length = 0;
-  organizing = false; sentOps = ''; selNode = null; exported = null; handedAt = 0; seenMap = null;
+  organizing = false; sentOps = ''; selNode = null; exported = null; handedAt = 0; seenMap = null; recState = null; opNotes.clear(); returnHint = false;
   allFiles = files;
   libFromDir = !!fromDir;
   rootName = fromDir && files.length ? origOf(files[0]).split('/')[0] : '';
@@ -2417,7 +2672,6 @@ function useFiles(files, fromDir) {
     }
     strays = new Set(findStrays());   // 前の書き出しの一時ファイル：一覧に出さず、片付けの予定に
     if (strays.size) saveOps();
-    if (handedAt) setTimeout(() => ltoast('Scriptableに渡した書き出しが、まだ置き換わっていません。Scriptableの最後のメッセージを確かめて、もう一度「実行」してください', 8000), 400);
   }
   const L = buildLib(liveFiles(), fromDir);
   if (!L) {
@@ -2434,7 +2688,15 @@ function useFiles(files, fromDir) {
   if (L.list) showLib(L.root);
   else if (L.root.pdfs.length) openPdf(L.root.pdfs[0]);
   else playAt(L.root, 0);
+  if (otherPlans) setTimeout(() => ltoast('前の予定 ' + otherPlans + '件は、同じ名前の別のフォルダ「' + rootName + '」で作ったものなので、ここには出していません（そのフォルダを開くと出ます）', 8000), 400);
+  if (rootName) checkRecord();
 }
+/* Scriptableから戻ってきたら、「開き直す」を知らせる（1回だけ） */
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !returnHint || !sentOps || !$('sheet').hidden) return;
+  returnHint = false;
+  setTimeout(() => ltoast('Scriptableで終わったら、下の「開き直す」で同じフォルダを選んでください。結果が出ます', 6000), 500);
+});
 $('dirIn').addEventListener('change', (e) => {
   const fs = Array.from(e.target.files || []);
   e.target.value = '';
