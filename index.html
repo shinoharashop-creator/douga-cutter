@@ -165,6 +165,7 @@ body.hasbar .items{padding-bottom:96px}
 .panel header{display:flex;align-items:center;padding:6px 6px 2px 16px}
 .panel h2{flex:1;margin:0;font-size:17px}
 .sbody{flex:1;min-height:0;overflow-y:auto;padding:2px 10px 10px;overscroll-behavior:contain}
+.panel.tall{max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px - env(safe-area-inset-top))}
 .panel footer{display:flex;flex-wrap:wrap;gap:8px;padding:8px 12px 12px;border-top:1px solid var(--line)}
 .panel footer:empty{display:none}
 .panel footer .btn{flex:1 1 auto;white-space:nowrap}
@@ -184,9 +185,9 @@ body.hasbar .items{padding-bottom:96px}
 .fthead span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ftgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-flow:row dense;gap:6px}
 .ftcell{position:relative;min-width:0}
-.fttile{position:relative;display:flex;justify-content:center;height:96px;border-radius:8px;overflow:hidden;background:#14171c;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.fttile .th{flex:none;height:100%;background:#1b1f26 center/cover no-repeat}
-.fttile .ftnone{display:grid;place-items:center;width:100%;height:100%}
+.fttile{position:relative;display:block;aspect-ratio:1/1.414;border-radius:8px;overflow:hidden;background:#14171c;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.fttile .th{position:absolute;inset:0;width:100%!important;height:100%;background:#1b1f26 center/cover no-repeat}
+.fttile .ftnone{position:absolute;inset:0;display:grid;place-items:center}
 .fttile .ftnone .ic{width:34px;height:34px;color:#3b414b}
 .ftcap{position:absolute;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;align-items:flex-end;gap:2px 4px;padding:16px 5px 5px 6px;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.82) 55%);color:#fff;pointer-events:none}
 .ftcap .nm{flex:1 1 100%;min-width:0;font-size:12.5px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;text-shadow:0 1px 2px rgba(0,0,0,.7)}
@@ -1597,6 +1598,7 @@ function sheetOpen(title) {
   for (const sp of $('sheetB').querySelectorAll('.th')) { tio.unobserve(sp); waitQ.delete(sp); }
   $('ltoast').classList.remove('on');
   $('sheetT').textContent = title;
+  $('sheet').querySelector('.panel').classList.remove('tall');
   $('sheetB').textContent = '';
   $('sheetF').textContent = '';
   $('sheet').hidden = false;
@@ -1618,11 +1620,12 @@ const sheetBtn = (label, cls, fn) => {
   return b;
 };
 const okName = (v) => !!v && v !== '.' && v !== '..' && !v.startsWith('.') && !/[\/\\:]/.test(v);
-/* 移動先：フォルダの木をタイルで出す。いちばん上のフォルダは見出しの行。その中のフォルダは、一覧と同じ高さ（96px）の絵1枚の
-   タイルで並べ、中にフォルダがあるものは、そのあとに「〇〇 の中」として一段下げて並べる（左の線が、どこの中かを表す）。
+/* 移動先：フォルダの木をタイルで出す。いちばん上のフォルダは見出しの行。その中のフォルダは、絵1枚のタイル（A判・B判の縦横比）を
+   4列に並べ、中にフォルダがあるものは、そのあとに「〇〇 の中」として一段下げて並べる（左の線が、どこの中かを表す）。
    動かすファイルと名前が部分的に合うフォルダは枠を付け、最初からそこが見えるようにする */
 function openMoveSheet() {
   const box = sheetOpen(sel.size + '件の移動先');
+  $('sheet').querySelector('.panel').classList.add('tall');   // タイルがたくさん見えるように、上まで広げる
   const nf = document.createElement('div');
   nf.className = 'newf';
   nf.innerHTML = '<input id="nfName" type="text" maxlength="80" autocomplete="off" enterkeyhint="go" placeholder="新しいフォルダ（いまのフォルダの中）"><button class="btn sm" type="button" id="nfGo">作って移動</button>';
