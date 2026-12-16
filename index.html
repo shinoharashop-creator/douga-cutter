@@ -240,6 +240,7 @@ body.hasbar .items{padding-bottom:96px}
 .ftcell .fadd[aria-expanded="true"]{background:var(--keep);color:var(--keep-ink)}
 .fttile.hit{box-shadow:0 0 0 2px var(--keep)}
 .fttile.hit .nm{color:#d6ebff}
+.fttile.hit.best{box-shadow:0 0 0 3px var(--keep),0 0 14px 2px rgba(10,132,255,.55)}
 .fttile.cur{cursor:default}
 .fttile.cur .th,.fttile.cur .ftnone{opacity:.4}
 .fttile:not(.cur):active{opacity:.75}
@@ -2067,7 +2068,7 @@ const sheetBtn = (label, cls, fn) => {
 const okName = (v) => !!v && v !== '.' && v !== '..' && !v.startsWith('.') && !/[\/\\:]/.test(v);
 /* 移動先：フォルダの木をタイルで出す。いちばん上のフォルダは見出しの行。その中のフォルダは、絵1枚のタイル（A判・B判の縦横比）を
    4列に並べ、中にフォルダがあるものは、そのすぐあとで行を変え、「〇〇 の中」として一段下げて並べる（左の線が、どこの中かを表す）。
-   動かすファイルと名前が部分的に合うフォルダは枠を付け、最初からそこが見えるようにする */
+   動かすファイルと名前が部分的に合うフォルダは枠を付け、いちばん合うもの（合うファイルの数、次に合った文字の数）は太い枠にして、最初からそこが見えるようにする */
 function openMoveSheet() {
   const here = searchQ ? null : cwd;   // 検索の結果から選んだときは「いまここ」がない
   const box = sheetOpen((sel.size + seld.size) + '件の移動先');
@@ -2083,7 +2084,7 @@ function openMoveSheet() {
   };
   $('nfGo').addEventListener('click', go);
   $('nfName').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
-  const hit = nameHits([...sel].map((f) => f.name).concat([...seld].map(baseOf)));
+  const hit = nameHits([...sel].map((f) => baseOf(relOf(f))).concat([...seld].map((V) => baseOf(mapPath(V)))));   // 一覧に出ている名前（名前を変える予定なら、変えたあと）でくらべる
   let first = null, firstN = 0;
   const plus = (d, anchor, inGrid) => {   // このフォルダの中に新しいフォルダを作って、そこへ移動
     const add = document.createElement('button');
@@ -2137,7 +2138,7 @@ function openMoveSheet() {
       if (res) paintSlot(sp, res); else tio.observe(sp);
     }
     const n = !off ? hit(d.name) : 0;
-    if (n) { t.classList.add('hit'); if (n > firstN) { first = t; firstN = n; } }   // 枠を付けるのは合うもの全部、最初に見せるのはいちばん合うもの
+    if (n) { t.classList.add('hit'); if (n > firstN) { first = t; firstN = n; } }   // 枠を付けるのは合うもの全部、最初に見せるのはいちばん合うもの（合うものの数、次に合った文字の数。同じなら上のもの）
     const pick = () => { if (!off) moveSel(pathOf(d)); };
     t.addEventListener('click', pick);
     t.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
@@ -2169,6 +2170,10 @@ function openMoveSheet() {
     p.className = 'ohelp';
     p.textContent = 'この中にフォルダはありません。上の欄に名前を入れると、新しいフォルダを作ってそこへ移動できます。';
     box.appendChild(p);
+  }
+  if (first) {   // いちばん合うものは、枠を太くする
+    first.classList.add('best');
+    first.setAttribute('aria-label', first.getAttribute('aria-label') + '（名前がいちばん合う）');
   }
   if (first) requestAnimationFrame(() => {   // 名前が合うフォルダが見えるところから
     const r = first.getBoundingClientRect(), rb2 = box.getBoundingClientRect();
@@ -2441,24 +2446,61 @@ function checkNewName(f, v) {
 }
 function setAsNew(f, name) { const d = asDir(f); asNew.set(f, (d ? d + '/' : '') + name); }
 /* 名前が部分的に合うか：フォルダの名前がファイルの名前の中にある、ファイルの名前がフォルダの名前の中にある、
-   または区切った言葉（英数字は3文字以上、ほかは2文字以上。1〜2桁の数字は使わない）が同じ */
+   区切った言葉（英数字は3文字以上、ほかは2文字以上。1〜2桁の数字は使わない）が同じ、または同じ並びが3文字以上ある（数字のほかに2文字以上）。
+   くらべるときは、全角半角・大文字小文字をそろえ、区切りの記号を除く */
 const normName = (x) => String(x).normalize('NFKC').toLowerCase();
 const flat = (x) => normName(x).replace(/[\s_\-‐–—・.,、。()（）\[\]【】{}「」『』〈〉《》'"!?#&+=~:;|\/\\]+/g, '');
 const words = (x) => normName(x).split(/[\s_\-‐–—・.,、。()（）\[\]【】{}「」『』〈〉《》'"!?#&+=~:;|\/\\]+/)
   .filter((w) => w && !/^\d{1,2}$/.test(w) && (/^[a-z0-9]+$/.test(w) ? w.length >= 3 : w.length >= 2));
-function nameHits(names) {   // 合う度合い（合った部分の長さ）。0 は合わない
-  const files = names.map((n) => { const stem = n.replace(/\.[^.]+$/, ''); return { flat: flat(stem), words: new Set(words(stem)) }; });
+/* 移動先のフォルダの名前が、動かすものの名前とどれだけ合うか。0 は合わない。
+   いちばん大事なのは、合うものの数（いくつか選んで動かすとき、そのうちいくつと合うか）。同じ数なら、合った文字の数が多いほう。
+   1つとの合い方：名前がまったく同じ（いちばん強い）＞ フォルダの名前のうち、ファイルの名前と同じ並びになっている文字の数（長い並びから順に、重ならないように数える） */
+function nameHits(names) {
   const enough = (x) => x.length >= (/^[a-z0-9]+$/.test(x) ? 3 : 2);   // 英数字だけなら3文字から（「01」が何にでも合わないように）
-  return (dirName) => {
-    const df = flat(dirName), dw = words(dirName);
-    let best = 0;
-    for (const x of files) {
-      if (df && df === x.flat) best = Math.max(best, df.length + 100);
-      else if (enough(df) && x.flat.includes(df)) best = Math.max(best, df.length);
-      else if (enough(x.flat) && df.includes(x.flat)) best = Math.max(best, x.flat.length);
-      for (const w of dw) if (x.words.has(w)) best = Math.max(best, w.length);
+  const solid = (x) => x.length >= 3 && x.replace(/\d/g, '').length >= 2;   // 区切りの途中でも数える並び：3文字以上で、数字のほかに2文字以上（「第1」「202」は数えない）
+  const grams = (x) => { const g = new Set(); for (let i = 0; i + 1 < x.length; i++) g.add(x.slice(i, i + 2)); return g; };
+  const longest = (a, b) => {   // a と b に共通の、いちばん長い続きの並び
+    let best = 0, end = 0;
+    const prev = new Uint16Array(b.length + 1), cur = new Uint16Array(b.length + 1);
+    for (let i = 1; i <= a.length; i++) {
+      for (let j = 1; j <= b.length; j++) {
+        cur[j] = a[i - 1] === b[j - 1] ? prev[j - 1] + 1 : 0;
+        if (cur[j] > best) { best = cur[j]; end = i; }
+      }
+      prev.set(cur);
     }
-    return best;
+    return a.slice(end - best, end);
+  };
+  const items = [...new Set(names.map((n) => n.replace(/\.[^.]+$/, '')))].map((stem) => { const f = flat(stem); return { flat: f, words: new Set(words(stem)), g: grams(f) }; });
+  const one = (df, dw, x) => {   // 1つとの合い方（合った文字の数）
+    if (df === x.flat) return df.length + 100;   // 名前がまったく同じ
+    if (enough(df) && x.flat.includes(df)) return df.length;   // フォルダの名前が、まるごとファイルの名前の中にある
+    let got = enough(x.flat) && df.includes(x.flat) ? x.flat.length : 0;   // ファイルの名前が、まるごとフォルダの名前の中にある
+    const parts = [df];
+    let sum = 0;
+    for (let k = 0; k < 8 && parts.length; k++) {   // フォルダの名前のうち、ファイルの名前と同じ並びの所を、長いものから
+      let best = '', bi = -1;
+      for (let i = 0; i < parts.length; i++) { const c = longest(parts[i], x.flat); if (c.length > best.length) { best = c; bi = i; } }
+      if (best.length < 2) break;
+      if (solid(best) || dw.includes(best) || x.words.has(best)) sum += best.length;   // 短い並びは、区切られたひとかたまりのときだけ
+      const p = parts[bi], at = p.indexOf(best);
+      parts.splice(bi, 1, ...[p.slice(0, at), p.slice(at + best.length)].filter((q) => q.length >= 2));
+    }
+    return Math.max(got, sum);
+  };
+  return (dirName) => {
+    const df = flat(dirName);
+    if (df.length < 2) return 0;
+    const dw = words(dirName), dg = grams(df);
+    let n = 0, chars = 0;
+    for (const x of items) {
+      let near = false;   // 2文字の並びが1つも同じでなければ、合わない（速く飛ばす）
+      for (const g of dg) if (x.g.has(g)) { near = true; break; }
+      if (!near) continue;
+      const c = one(df, dw, x);
+      if (c) { n++; chars += c; }
+    }
+    return n ? n * 1e6 + chars : 0;
   };
 }
 function freeName(name, taken) {   // 同じ名前があれば「名前 2.拡張子」のように
