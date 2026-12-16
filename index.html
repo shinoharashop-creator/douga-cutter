@@ -898,8 +898,7 @@ const isVideo = (f) => ((f.type || '').startsWith('video/') || VIDEO_EXT.test(f.
 const isPdf = (f) => (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) && !hiddenPath(f);
 function buildLib(files, fromDir, keepEmpty) {
   const media = files.filter((f) => isVideo(f) || isPdf(f));
-  if (!media.length && !keepEmpty && !newDirs.size) return null;
-  const mk = (name, parent) => ({ name, parent, dirs: [], vids: [], pdfs: [], items: [], n: 0, np: 0, bytes: 0, strip: null });
+  const mk = (name, parent) => ({ name, parent, dirs: [], vids: [], pdfs: [], items: [], n: 0, np: 0, other: 0, bytes: 0, strip: null });
   let root = mk('', null);
   for (const f of media) {
     const parts = relOf(f).split('/');
@@ -911,14 +910,28 @@ function buildLib(files, fromDir, keepEmpty) {
     }
     (isPdf(f) ? node.pdfs : node.vids).push(f);
   }
-  /* フォルダの大きさ：動画とPDFだけでなく、中にある全部のファイルの合計 */
+  /* 動画もPDFもないフォルダも出す（ほかのファイルだけのもの・空のもの）。空のフォルダは、Scriptableが置く目印の隠しファイルで見える。
+     隠しフォルダ（ごみ箱など）は出さない */
   for (const f of files) {
     let node = root;
+    for (const part of relOf(f).split('/').slice(0, -1)) {
+      if (part.startsWith('.')) break;
+      let c = node.dirs.find((d) => d.name === part);
+      if (!c) { c = mk(part, node); node.dirs.push(c); }
+      node = c;
+    }
+  }
+  /* フォルダの大きさ：動画とPDFだけでなく、中にある全部のファイルの合計。ほかのファイル（隠しファイルでないもの）の数も */
+  for (const f of files) {
+    const other = !isVideo(f) && !isPdf(f) && !hiddenPath(f) && f.name !== RECORD && !STRAY_RE.test(f.name.normalize('NFC'));
+    let node = root;
     node.bytes += f.size;
+    if (other) node.other++;
     for (const part of relOf(f).split('/').slice(0, -1)) {
       node = node.dirs.find((d) => d.name === part);
       if (!node) break;
       node.bytes += f.size;
+      if (other) node.other++;
     }
   }
   /* フォルダの日付：中の動画とPDFのいちばん新しい更新日（フォルダそのものの日付はブラウザから見えない） */
@@ -932,6 +945,7 @@ function buildLib(files, fromDir, keepEmpty) {
     }
   }
   if (!root.vids.length && !root.pdfs.length && root.dirs.length === 1) { root = root.dirs[0]; root.parent = null; }
+  if (!media.length && !keepEmpty && !newDirs.size && !root.dirs.length) return null;   // 動画もPDFも、中のフォルダもない
   if (!root.name) root.name = rootName || '選んだファイル';
   for (const p of newDirs) {   // 作る予定のフォルダ（まだ空でも）
     let node = root;
@@ -1230,7 +1244,9 @@ function stripOf(d) {
   }
   return d.strip;
 }
-const countText = (d) => [d.n ? d.n + '本' : '', d.np ? 'PDF ' + d.np : '', fmtSize(d.bytes)].filter(Boolean).join('・');
+const countText = (d) => (d.n || d.np ? [d.n ? d.n + '本' : '', d.np ? 'PDF ' + d.np : '', fmtSize(d.bytes)].filter(Boolean).join('・')
+  : d.other ? 'ほかのファイル ' + d.other + '件・' + fmtSize(d.bytes)   // 動画もPDFもないフォルダ
+  : d.dirs.length ? 'フォルダ ' + d.dirs.length : '空');
 
 const SVG_FOLDER = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.2h8.5A1.5 1.5 0 0 1 21 9.7v7.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>';
 const SVG_CHEV = '<svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg>';
@@ -1369,7 +1385,8 @@ function renderLib(keepY) {
   } else if (!ghosts.length) {
     const li = document.createElement('li');
     li.className = 'sum';
-    li.textContent = dirState(node) === 'new' ? '空のフォルダです（「実行」で作ります）' : '動画もPDFもありません';
+    li.textContent = dirState(node) === 'new' ? '空のフォルダです（「実行」で作ります）'
+      : node.other ? '動画もPDFもありません（ほかのファイル ' + node.other + '件）' : '空のフォルダです';
     ul.appendChild(li);
   }
   upFrom = null;
@@ -1594,7 +1611,7 @@ function opsList() {   // フォルダ作成 → フォルダの移動・名前�
   const out = [...newDirs].sort((a, b) => coll.compare(a, b)).map((path) => ({ op: 'mkdir', path }));
   for (const [k, t] of [...dmv].sort((a, b) => coll.compare(a[0], b[0]))) {
     const pk = dirOf(k);
-    out.push({ op: 'mvdir', path: k, to: dirOf(t), name: baseOf(t), ren: dirOf(t) === (pk ? mapPath(pk) : ''), n: filesUnder(k).length, fp: dirSample(k) });
+    out.push({ op: 'mvdir', path: k, to: dirOf(t), name: baseOf(t), ren: dirOf(t) === (pk ? mapPath(pk) : ''), n: shownUnder(k), fp: dirSample(k) });
   }
   for (const m of merges) {
     const video = m.kind === 'video';
@@ -1616,11 +1633,12 @@ function opsList() {   // フォルダ作成 → フォルダの移動・名前�
       out.push({ op: 'mv', path, to: dirOf(to), name: baseOf(to), ren: dirOf(to) === dirOf(mapPath(path)), f });
     }
   }
-  for (const k of [...dgone].sort((a, b) => coll.compare(a, b))) out.push({ op: 'deldir', path: k, n: filesUnder(k).length, fp: dirSample(k) });
+  for (const k of [...dgone].sort((a, b) => coll.compare(a, b))) out.push({ op: 'deldir', path: k, n: shownUnder(k), fp: dirSample(k) });
   for (const f of strays) out.push({ op: 'tmp', path: inRoot(origOf(f)), f });   // 一時ファイルの片付け
   return out;
 }
 const filesUnder = (k) => allFiles.filter((f) => inRoot(origOf(f)).startsWith(k + '/'));
+const shownUnder = (k) => filesUnder(k).filter((f) => !hiddenPath(f)).length;   // 隠しファイル（空のフォルダの目印など）は数えない
 function dirSample(k) {   // 開き直したときに、そのフォルダがまだ元の場所にあるか確かめるためのファイル1つ（中にとどまるもの）
   const fs = filesUnder(k).filter((f) => !hiddenPath(f) && !STRAY_RE.test(f.name.normalize('NFC')));
   const subs = [...dmv.keys(), ...dgone].filter((x) => x.startsWith(k + '/'));   // 中で別に動かす・消すフォルダのものは使わない
@@ -2354,7 +2372,7 @@ function afterPlan(msg) {
 function openNewFolderSheet() {
   const dir = pathOf(cwd).join('/');
   nameSheet({ title: '新しいフォルダ', value: '', btn: '作る',
-    help: '「' + cwd.name + '」の中に作ります。一覧に「作成予定」で出て、移動先にも使えます。「実行」でScriptableが作ります（空のままのフォルダは、作ったあと開き直すと一覧には出ません。ファイルAppにはあります）。',
+    help: '「' + cwd.name + '」の中に作ります。一覧に「作成予定」で出て、移動先にも使えます。「実行」でScriptableが作ります（空のままでも、開き直すと一覧に出ます）。',
     check: (v) => (namesIn(dir).has(nk(v)) ? '「' + v + '」はもうあります。ほかの名前にしてください' : ''),
     done: (v) => { newDirs.add((dir ? dir + '/' : '') + v); afterPlan('フォルダ「' + v + '」を作る予定にしました'); } });
 }
@@ -2525,6 +2543,7 @@ function normDmv() {   // 親の予定だけで同じ場所になるもの（元
 function deleteDirPlan(V) {
   const inV = (p) => p === V || p.startsWith(V + '/');
   const files = liveFiles().filter((f) => inV(inRoot(relOf(f))));
+  const shown = files.filter((f) => !hiddenPath(f)).length;   // 知らせる数（隠しファイルは数えない）
   const ks = [...((lib && lib.real) || [])].filter((k) => inV(mapPath(k))).sort((a, b) => a.length - b.length);
   const tops = [];   // 元からあるフォルダのうち、いちばん外側のもの（中は丸ごと）
   for (const k of ks) if (!tops.some((t) => k.startsWith(t + '/'))) tops.push(k);
@@ -2543,7 +2562,7 @@ function deleteDirPlan(V) {
   }
   for (const [f, p] of [...asNew]) if (inV(p)) { asNew.delete(f); cuts.delete(f); pdel.delete(f); }   // できる場所がなくなるので、その別名で保存もやめる
   normDmv();
-  return files.length;
+  return shown;
 }
 /* そのフォルダにできる予定のファイル（結合・別名で保存） */
 function plannedIn(dir) {
@@ -2685,6 +2704,7 @@ function openHelpSheet() {
     '整理の画面では、フォルダもファイルと同じく押すと選べます。中を開くのは右の「›」',
     '検索：上のバーの🔍で欄が出ます。名前を入れると、いまのフォルダの中（下のフォルダも）から探します。「全体」に切り替えも。見つかったものも、開く・整理がそのままできます。「キャンセル」か🔍でしまいます',
     '開き直す：上のバーの📁で同じフォルダを選ぶと、いたフォルダ・位置に戻ります（iPhoneでは、アプリが自分でフォルダを読み直せないため、選び直しが要ります）',
+    '空のフォルダ・動画もPDFもないフォルダも一覧に出ます。ただし中身がまったくないフォルダは、iPhoneがアプリに渡さないので、Scriptableが実行のたびに目印（隠しファイル）を置いて見えるようにしています。ファイルAppで作ったばかりの空のフォルダは、Scriptableで「' + ORG_SCRIPT + '」を直接実行 →「空のフォルダを動画カッターに出す…」のあと、開き直すと出ます',
     '右のスクロールバー：スクロールすると出ます。つかんで上下に動かすと、速く移れます（いちばん上に見えているものの名前が出ます）',
     'どれも、まず「予定」になり（一覧に「〜予定」と出ます）、下のバーの「実行」でまとめて行います。予定は「整理」の一覧で1つずつ取り消せます']);
   const prep = sec('最初の準備（1回だけ）');
@@ -2698,7 +2718,7 @@ function openHelpSheet() {
     ['「Run Script」の中に「' + S + '」がない', 'Scriptableに「' + S + '」という名前でスクリプトが入っているか確かめてください（名前が少しでも違うと出ません）。'],
     ['Scriptableで「フォルダが見つかりません」', 'その画面の「フォルダを選ぶ」で、このアプリで開いているフォルダを選んでください。毎回聞かれないように、Scriptableの設定 → File Bookmarks に追加しておくと楽です。'],
     ['Scriptableで「受け取っていません」／開き直すと「Scriptableの結果がありません」', '共有シートで「Run Script」以外を選んだか、途中で閉じたためです。「整理」→「Scriptableで続ける」。それでも「受け取っていません」なら「もう一度渡す」。'],
-    ['開き直すと毎回「結果が一度も書かれていません」', 'Scriptableのスクリプトが古いです。新しい「' + S + '」（第6版）に入れ替えてください。'],
+    ['開き直すと毎回「結果が一度も書かれていません」', 'Scriptableのスクリプトが古いです。新しい「' + S + '」（第7版）に入れ替えてください。'],
     ['Scriptableで「実行できる予定がありません（読めない予定が 1件）」', 'Scriptableのスクリプトが古い（第5版まで）ためです。フォルダの移動・名前変更・削除は第6版から。新しい「' + S + '」に入れ替えて、「整理」→「Scriptableで続ける」。'],
     ['整理でフォルダを押したら、開かずに選ばれた', '整理の画面では、フォルダもファイルと同じく押すと選びます。中を開くときは、右の「›」を押してください。'],
     ['動画を結合できない', '映像の形式・大きさ（解像度）・向きと、音声の形式（サンプリング周波数・チャンネル数）がそろっているMP4・MOVだけ結合できます（画質を落とさないよう、再エンコードしないため）。結合の画面に、どれとどれが違うかが出ます。'],
