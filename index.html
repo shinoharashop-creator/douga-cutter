@@ -27,7 +27,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system
 button,select{font:inherit;color:inherit}
 svg{display:block}
 .app{max-width:760px;margin:0 auto}
-.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip-path:inset(50%)}
+.vh{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;overflow:hidden;clip-path:inset(50%)}
 .ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .fill{fill:currentColor;stroke:none}
 .ib{display:inline-grid;place-items:center;flex:none;width:44px;height:44px;border:0;border-radius:12px;background:transparent;color:var(--ink);cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
@@ -138,6 +138,41 @@ svg{display:block}
 .cap .mk .ic{width:15px;height:15px}
 body.m-pdf{overflow:hidden}
 #lib{min-height:calc(100vh - 56px);min-height:calc(100dvh - 56px)}
+/* 検索と更新：一覧のいちばん上。下へスクロールすると隠れ、少し上へ戻すと出る（検索中はいつも出す） */
+.sbar{position:sticky;top:var(--barH,56px);z-index:15;display:flex;align-items:center;gap:6px;padding:6px max(8px,env(safe-area-inset-right)) 6px max(8px,env(safe-area-inset-left));background:#000;transition:transform .22s ease}
+.sbar.away{transform:translateY(calc(-100% - 2px))}
+body.searching .sbar{transform:none}
+.sfield{flex:1;min-width:0;display:flex;align-items:center;gap:6px;height:38px;padding:0 4px 0 10px;border-radius:11px;background:#1c1f25;color:var(--mute);cursor:text}
+.sfield>.ic{flex:none;width:18px;height:18px}
+.sfield input{flex:1;min-width:0;height:100%;padding:0;border:0;background:transparent;color:var(--ink);font:inherit;font-size:16px;outline:none;-webkit-appearance:none;appearance:none}
+.sfield input::-webkit-search-cancel-button,.sfield input::-webkit-search-decoration{-webkit-appearance:none;display:none}
+.sfield input::placeholder{color:#8a919c}
+.sclr{flex:none;display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--mute);cursor:pointer}
+.sclr .ic{width:18px;height:18px}
+.sbtn{flex:none;display:inline-flex;align-items:center;gap:4px;height:38px;padding:0 11px 0 9px;border:0;border-radius:11px;background:#1c1f25;color:var(--keep);font:inherit;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer;-webkit-user-select:none;user-select:none}
+.sbtn .ic{width:18px;height:18px}
+.sbtn[hidden]{display:none}
+#qCancel{background:transparent;padding:0 6px}
+.sscope{display:flex;gap:6px;padding:0 max(8px,env(safe-area-inset-right)) 8px max(8px,env(safe-area-inset-left));overflow-x:auto;scrollbar-width:none}
+.sscope[hidden]{display:none}
+.sscope button{flex:none;max-width:70%;height:30px;padding:0 12px;border:0;border-radius:15px;background:#1c1f25;color:var(--ink);font:inherit;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.sscope button[aria-checked=true]{background:var(--keep);color:#000;font-weight:700}
+mark.hl{background:rgba(255,204,0,.34);color:inherit;border-radius:3px;padding:0 1px}
+.loc{color:var(--mute);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dloc,.vloc{flex:0 1 auto;max-width:40%}
+.ploc{display:block;padding:0 2px}
+/* 右のスクロールバー：大きめ。スクロールすると出て、つかんで動かせる（動かす間は、いちばん上に見えているものの名前が出る） */
+html{scrollbar-width:none}
+html::-webkit-scrollbar{display:none}
+.fs{position:fixed;right:max(0px,env(safe-area-inset-right));z-index:26;width:22px;pointer-events:none;opacity:0;transition:opacity .25s}
+.fs.on{opacity:1}
+.fs::before{content:'';position:absolute;right:4px;top:0;bottom:0;width:8px;border-radius:4px;background:rgba(255,255,255,.08)}
+.fsT{position:absolute;left:0;right:0;top:0;touch-action:none;cursor:grab}
+.fs.on .fsT{pointer-events:auto}
+.fsT::before{content:'';position:absolute;right:4px;top:0;bottom:0;width:8px;border-radius:4px;background:rgba(215,222,232,.78);box-shadow:0 0 0 1px rgba(0,0,0,.4)}
+.fs.drag .fsT::before{right:3px;width:10px;background:var(--keep)}
+.fsB{position:absolute;right:30px;top:50%;transform:translateY(-50%);display:none;max-width:62vw;padding:6px 12px;border-radius:14px;background:rgba(40,44,52,.97);color:#fff;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 4px 16px rgba(0,0,0,.45)}
+.fs.drag .fsB:not(:empty){display:block}
 #edge{position:fixed;left:0;top:56px;bottom:0;z-index:25;width:20px;touch-action:pan-y}
 /* 整理（選んで移動・削除） */
 #orgBtn.on{color:var(--keep)}
@@ -277,7 +312,15 @@ body.organizing .dgo .chev{color:var(--ink)}
 .ltoast.on{opacity:1;transform:translate(-50%,0)}
 .items.moving{will-change:transform}
 </style>
-<section id="lib" hidden><ul class="items" id="libItems"></ul></section>
+<section id="lib" hidden>
+  <div class="sbar" id="sbar">
+    <label class="sfield"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg><input id="q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="名前で検索" aria-label="名前で検索"><button type="button" class="sclr" id="qClr" aria-label="検索のことばを消す" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m7.5 7.5 9 9M16.5 7.5l-9 9"/></svg></button></label>
+    <label class="sbtn" id="reBtn" for="dirIn" role="button" tabindex="0" aria-label="更新（同じフォルダを開き直す）" title="同じフォルダを開き直す"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95"/><path d="M19 4.5V9h-4.5"/></svg>更新</label>
+    <button type="button" class="sbtn" id="qCancel" hidden>キャンセル</button>
+  </div>
+  <div class="sscope" id="sscope" role="radiogroup" aria-label="検索する場所" hidden></div>
+  <ul class="items" id="libItems"></ul>
+</section>
 <div id="edge" hidden></div>
 <div class="orgbar" id="orgBar" hidden>
   <button class="tbtn" id="orgDone">完了</button>
@@ -754,7 +797,7 @@ function setMode(m) {
   $('barLib').hidden = $('lib').hidden = m !== 'lib';
   $('barPlay').hidden = $('player').hidden = m !== 'play';
   if (m !== 'start') $('notice').hidden = true;
-  if (m === 'lib') runThumbQ();
+  if (m === 'lib') { runThumbQ(); setBarH(); } else libFS.hide();
   updateOrgUI();
 }
 
@@ -841,7 +884,7 @@ function closePlayer() {
   setDurLabel();
   setHead();
   buildThumbs();
-  if (lib && lib.list) showLib(playNode || lib.root);
+  if (lib && lib.list) { if (searchQ) { setMode('lib'); renderLib(); } else showLib(playNode || lib.root); }   // 検索の結果から開いたときは、結果に戻る
   else { lib = null; playNode = null; setMode('start'); }
 }
 
@@ -1194,16 +1237,18 @@ const SVG_LOCK = '<svg class="ic lk" viewBox="0 0 24 24" aria-hidden="true"><rec
 const SVG_DOC = '<svg class="ic doc" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l4.5 4.5v11A1.5 1.5 0 0 1 17 20.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5z"/><path d="M14 3.5V8h4.5"/></svg>';
 const SVG_FILM = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M7.5 5v14M16.5 5v14M3.5 9.5h4M3.5 14.5h4M16.5 9.5h4M16.5 14.5h4"/></svg>';
 
-function showLib(node, keepY) {
+function showLib(node, keepY) {   // フォルダを開く（検索していたら、やめる）
+  if (searchQ) endSearch(true);
   cwd = node || lib.root;
   setMode('lib');
   renderLib(keepY);
 }
 function renderLib(keepY) {
-  const node = cwd;
-  if (node !== selNode) { sel.clear(); seld.clear(); selNode = node; }   // 選ぶのは、いま見ているフォルダの中だけ
+  const node = searchQ && lib ? searchNode() : cwd;   // 検索中は、見つかったものだけの一覧
+  if (node !== selNode) { sel.clear(); seld.clear(); selNode = node; }   // 選ぶのは、いま見ている一覧の中だけ
+  syncSearchUI();
   const chain = [];
-  for (let d = node; d; d = d.parent) chain.unshift(d);
+  for (let d = cwd; d; d = d.parent) chain.unshift(d);
   const path = $('libPath');
   path.textContent = '';
   chain.forEach((d, i) => {
@@ -1217,12 +1262,12 @@ function renderLib(keepY) {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = d.name;
-    if (d === node) b.setAttribute('aria-current', 'location');
+    if (d === cwd) b.setAttribute('aria-current', 'location');
     else b.addEventListener('click', () => showLib(d));
     path.appendChild(b);
   });
   path.scrollLeft = path.scrollWidth;
-  $('upBtn').disabled = !node.parent;
+  $('upBtn').disabled = !searchQ && !cwd.parent;
   if (sortBy.k === 'seen' && lib) sortTree(lib.root);   // 開いたものが前に来る
   const ul = $('libItems');
   ul.textContent = '';
@@ -1239,7 +1284,8 @@ function renderLib(keepY) {
     b.innerHTML = '<span class="ck"></span>' + (n
       ? '<span class="fwrap"><span class="fstrip" aria-hidden="true"></span><span class="fcap">' + SVG_FOLDER + '<span class="nm"></span><span class="ct"></span></span></span>' + GO
       : SVG_FOLDER + '<span class="nm"></span><span class="ct"></span>' + GO);
-    b.querySelector('.nm').textContent = d.name;
+    markText(b.querySelector('.nm'), d.name, node.terms);
+    if (node.search) { b.querySelector('.nm').insertAdjacentHTML('afterend', '<span class="loc dloc"></span>'); b.querySelector('.dloc').textContent = whereOf(d.parent); }
     b.querySelector('.ct').textContent = countText(d);
     const st = dirState(d);
     if (st) b.querySelector('.nm').insertAdjacentHTML('afterend', '<span class="mvtag">' + DIR_TAG[st] + '</span>');
@@ -1265,7 +1311,8 @@ function renderLib(keepY) {
       const tag = fileTag(f);
       b.innerHTML = '<span class="pth">' + SVG_DOC + '<span class="ck"></span>' + (tag ? '<span class="mvtag"></span>' : '') + '<span class="pg" hidden></span></span><span class="pcap"></span>';
       if (tag) b.querySelector('.mvtag').textContent = tag;
-      b.querySelector('.pcap').textContent = titleOf(f);
+      markText(b.querySelector('.pcap'), titleOf(f), node.terms);
+      if (node.search) { const l = document.createElement('span'); l.className = 'loc ploc'; l.textContent = whereOfFile(f); b.appendChild(l); }
       b._kind = 'tile';
       setPg(b, null);
       add(b, 'tile');
@@ -1277,7 +1324,8 @@ function renderLib(keepY) {
       const tag = fileTag(f);
       b.innerHTML = '<span class="ck"></span><canvas class="film"></canvas><span class="cap"><span class="nm"></span>' + (m && m.length ? '<span class="mk">' + SVG_CUT + m.length + '</span>' : '') + (tag ? '<span class="mvtag"></span>' : '') + '<span class="meta"><span class="du"></span><span class="sz"></span></span></span>';
       if (tag) b.querySelector('.mvtag').textContent = tag;
-      b.querySelector('.nm').textContent = titleOf(f);
+      markText(b.querySelector('.nm'), titleOf(f), node.terms);
+      if (node.search) { b.querySelector('.meta').insertAdjacentHTML('beforebegin', '<span class="loc vloc"></span>'); b.querySelector('.vloc').textContent = whereOfFile(f); }
       b.querySelector('.sz').textContent = fmtSize(f.size);
       b.setAttribute('aria-label', titleOf(f) + '（' + fmtSize(f.size) + (m && m.length ? '・区間 ' + m.length : '') + '）');
       b._kind = 'video';
@@ -1292,7 +1340,7 @@ function renderLib(keepY) {
       if (it.pdf) openPdf(f); else playAt(node, node.vids.indexOf(f));
     });
   }
-  const ghosts = plannedIn(pathOf(node).join('/'));
+  const ghosts = node.search ? [] : plannedIn(pathOf(node).join('/'));
   for (const g of ghosts) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -1303,7 +1351,15 @@ function renderLib(keepY) {
     b.addEventListener('click', () => openGhostSheet(g));
     add(b, 'row');
   }
-  if (node.dirs.length || node.items.length) {
+  if (node.search) {
+    const li = document.createElement('li');
+    li.className = 'sum';
+    const nd = node.dirs.length, nv = node.vids.length, np = node.pdfs.length;
+    li.textContent = nd + nv + np
+      ? '見つかったもの：' + [nd ? 'フォルダ ' + nd : '', nv ? '動画 ' + nv : '', np ? 'PDF ' + np : ''].filter(Boolean).join('・') + (node.more ? '（多いので、はじめの' + SEARCH_MAX + '件だけ。ことばを足すと絞れます）' : '')
+      : '「' + node.q + '」は見つかりませんでした（ひらがな・カタカナ、大文字・小文字、全角・半角は区別しません）';
+    ul.appendChild(li);
+  } else if (node.dirs.length || node.items.length) {
     const li = document.createElement('li');
     li.className = 'sum';
     li.textContent = '合計 ' + countText(node);
@@ -1324,11 +1380,202 @@ function renderLib(keepY) {
 }
 let upFrom = null;
 function goUp() {
+  if (searchQ) { endSearch(); return true; }   // 検索中の「戻る」は、検索をやめる
   if (!cwd || !cwd.parent) return false;
   upFrom = cwd;
   showLib(cwd.parent);
   return true;
 }
+
+/* ---------- 検索：名前で、開いたフォルダ全体か、いまのフォルダの中（下のフォルダも）から ----------
+   ひらがな・カタカナ、大文字・小文字、全角・半角は区別しない。空白で区切ると、全部を含むもの。
+   見つかったフォルダ・動画・PDFを、ふだんの一覧と同じ行で出し（場所を添える）、開く・整理（選んで移動・削除・名前）もそのまま使える */
+let searchQ = '', searchAll = true, searchNodeC = null, searchT = 0;
+const SEARCH_MAX = 300;
+const fold = (s) => String(s).normalize('NFKC').toLowerCase().replace(/[ぁ-ゖ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60));
+const listNode = () => (searchQ && lib ? searchNode() : cwd);
+const whereOf = (d) => (d && d.parent ? pathOf(d).join(' › ') : lib.root.name);
+const whereOfFile = (f) => { const p = dirOf(inRoot(relOf(f))); return p ? p.split('/').join(' › ') : lib.root.name; };
+function searchNode() {
+  const scope = searchAll || !cwd ? lib.root : cwd;
+  const c = searchNodeC;
+  if (c && c.q === searchQ && c.lib === lib && c.scope === scope) return c;
+  const terms = fold(searchQ).split(/\s+/).filter(Boolean);
+  const hit = (name) => { const t = fold(name); return terms.every((x) => t.includes(x)); };
+  const dirs = [], vids = [], pdfs = [];
+  let n = 0;
+  const walk = (d) => {
+    for (const x of d.dirs) { if (hit(x.name)) { n++; if (dirs.length < SEARCH_MAX) dirs.push(x); } walk(x); }
+    for (const f of d.vids) if (hit(titleOf(f))) { n++; if (vids.length + pdfs.length + dirs.length < SEARCH_MAX) vids.push(f); }
+    for (const f of d.pdfs) if (hit(titleOf(f))) { n++; if (vids.length + pdfs.length + dirs.length < SEARCH_MAX) pdfs.push(f); }
+  };
+  walk(scope);
+  searchNodeC = { name: '検索', parent: null, search: true, q: searchQ, lib, scope, terms, dirs, vids, pdfs, more: n - dirs.length - vids.length - pdfs.length,
+    items: vids.map((f) => ({ f, pdf: false })).concat(pdfs.map((f) => ({ f, pdf: true }))), n: vids.length, np: pdfs.length, bytes: 0 };
+  return searchNodeC;
+}
+/* 見つかったところに色（そろえる前とあとで長さが同じ名前だけ） */
+function markText(el, text, terms) {
+  el.textContent = '';
+  const t = terms && terms.length ? fold(text) : '';
+  if (!t || t.length !== text.length) { el.textContent = text; return; }
+  const on = new Uint8Array(text.length);
+  for (const x of terms) for (let i = t.indexOf(x); i >= 0; i = t.indexOf(x, i + x.length)) on.fill(1, i, i + x.length);
+  for (let i = 0; i < text.length;) {
+    let j = i;
+    while (j < text.length && on[j] === on[i]) j++;
+    const part = text.slice(i, j);
+    if (on[i]) { const m = document.createElement('mark'); m.className = 'hl'; m.textContent = part; el.appendChild(m); }
+    else el.appendChild(document.createTextNode(part));
+    i = j;
+  }
+}
+function syncSearchUI() {
+  const q = $('q'), focused = document.activeElement === q, on = !!searchQ || focused;
+  body.classList.toggle('searching', on);
+  $('qCancel').hidden = !on;
+  $('reBtn').hidden = on || !libFromDir;
+  $('qClr').hidden = !q.value;
+  const deep = !!(lib && cwd && cwd !== lib.root);
+  q.placeholder = '「' + (lib ? (deep && !(on ? searchAll : false) ? cwd.name : lib.root.name) : '') + '」の中を検索';
+  const sc = $('sscope');
+  sc.hidden = !(searchQ && deep);
+  if (sc.hidden) return;
+  sc.textContent = '';
+  for (const [all, label] of [[false, '「' + cwd.name + '」の中'], [true, '「' + lib.root.name + '」全体']]) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(searchAll === all));
+    b.textContent = label;
+    b.addEventListener('click', () => { if (searchAll === all) return; searchAll = all; searchNodeC = null; renderLib(0); });
+    sc.appendChild(b);
+  }
+}
+function runSearch() {
+  clearTimeout(searchT);
+  const v = $('q').value.trim();
+  if (v === searchQ || mode !== 'lib') { syncSearchUI(); return; }
+  searchQ = v;
+  searchNodeC = null;
+  renderLib(0);
+}
+function endSearch(silent) {   // 検索をやめて、いまのフォルダの一覧に戻る
+  clearTimeout(searchT);
+  const had = !!searchQ;
+  searchQ = '';
+  searchNodeC = null;
+  $('q').value = '';
+  if (document.activeElement === $('q')) $('q').blur();
+  syncSearchUI();
+  if (!silent && had && mode === 'lib') renderLib(0);
+}
+$('q').addEventListener('focus', () => {
+  if (!searchQ) searchAll = !(lib && cwd && cwd !== lib.root);   // はじめは、いまのフォルダの中から（いちばん上なら全体）
+  syncSearchUI();
+});
+$('q').addEventListener('blur', () => setTimeout(syncSearchUI, 0));
+$('q').addEventListener('input', () => { $('qClr').hidden = !$('q').value; clearTimeout(searchT); searchT = setTimeout(runSearch, 150); });
+$('q').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); runSearch(); $('q').blur(); } });
+$('qClr').addEventListener('click', () => { $('q').value = ''; runSearch(); $('q').focus(); });
+$('qCancel').addEventListener('click', () => endSearch());
+/* 更新：iPhoneのWebアプリは、自分でフォルダを読み直せないので、同じフォルダを選び直してもらう。選び直したら、いたフォルダ・位置に戻る */
+$('reBtn').addEventListener('click', () => ltoast('同じフォルダ「' + rootName + '」を選んで「開く」を押してください。いまの場所に戻ります', 5000));
+/* 検索と更新の欄：下へスクロールすると隠れ、少し上へ戻すと出る */
+let sbY = 0;
+window.addEventListener('scroll', () => {
+  const y = window.scrollY, sb = $('sbar');
+  if (mode !== 'lib') { sbY = y; return; }
+  if (body.classList.contains('searching') || y < sb.offsetHeight + 8) sb.classList.remove('away');
+  else if (y > sbY + 8) sb.classList.add('away');
+  else if (y < sbY - 8) sb.classList.remove('away');
+  if (Math.abs(y - sbY) > 8) sbY = y;
+}, { passive: true });
+const setBarH = () => { const b = $('barLib'); if (!b.hidden) document.documentElement.style.setProperty('--barH', b.offsetHeight + 'px'); };
+window.addEventListener('resize', setBarH);
+
+/* ---------- 右のスクロールバー：大きめ。スクロールすると出て、つかんで上下に動かせる ---------- */
+function fastScroll(o) {   // o：box（置く所）・getY・setY・maxY・viewH・area（上下の端）・label（動かす間に出すことば）・when（出してよいか）
+  const bar = document.createElement('div');
+  bar.className = 'fs';
+  bar.setAttribute('aria-hidden', 'true');
+  bar.innerHTML = '<div class="fsT"><span class="fsB"></span></div>';
+  o.box.appendChild(bar);
+  const th = bar.firstChild, bub = th.firstChild;
+  let hideT = 0, drag = null, H = 0, h = 0;
+  const place = () => {
+    const a = o.area(), m = o.maxY();
+    H = Math.max(60, a.bottom - a.top);
+    h = Math.max(52, Math.min(H, H * o.viewH() / (o.viewH() + m)));
+    bar.style.top = a.top + 'px';
+    bar.style.height = H + 'px';
+    th.style.height = h + 'px';
+    th.style.transform = 'translateY(' + (m > 0 ? (H - h) * Math.min(1, Math.max(0, o.getY() / m)) : 0) + 'px)';
+    if (drag) bub.textContent = o.label ? o.label() : '';
+  };
+  const show = () => {
+    if (!o.when() || o.maxY() < 40) { bar.classList.remove('on'); return; }   // スクロールできないときは出さない
+    place();
+    bar.classList.add('on');
+    clearTimeout(hideT);
+    if (!drag) hideT = setTimeout(() => bar.classList.remove('on'), 1800);
+  };
+  th.addEventListener('pointerdown', (e) => {
+    if (!bar.classList.contains('on')) return;
+    e.preventDefault();
+    try { th.setPointerCapture(e.pointerId); } catch (x) {}
+    drag = { y0: e.clientY, t0: (H - h) * Math.min(1, o.getY() / Math.max(1, o.maxY())), moved: false };
+    clearTimeout(hideT);
+  });
+  th.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    e.preventDefault();
+    if (!drag.moved && Math.abs(e.clientY - drag.y0) < 6) return;   // 少し動かしてから、つかんだことにする
+    drag.moved = true;
+    bar.classList.add('drag');
+    const t = Math.min(H - h, Math.max(0, drag.t0 + e.clientY - drag.y0));
+    o.setY(t / Math.max(1, H - h) * o.maxY());
+    place();
+  });
+  const end = (e) => {
+    const g = drag;
+    if (!g) return;
+    drag = null;
+    bar.classList.remove('drag');
+    if (!g.moved && e && e.type === 'pointerup') {   // 動かさずに離した：下にあるもの（行の › など）を押したことにする
+      bar.style.visibility = 'hidden';
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      bar.style.visibility = '';
+      const t = el && el.closest('button, [role=button], label, a');
+      if (t) t.click();
+    }
+    show();
+  };
+  th.addEventListener('pointerup', end);
+  th.addEventListener('pointercancel', end);
+  return { show, hide: () => bar.classList.remove('on') };
+}
+const libFS = fastScroll({
+  box: document.body,
+  getY: () => window.scrollY,
+  setY: (y) => window.scrollTo(0, y),
+  maxY: () => Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
+  viewH: () => window.innerHeight,
+  area: () => {
+    let bottom = window.innerHeight - 10;
+    for (const id of ['orgBar', 'pendBar']) { const b = $(id); if (!b.hidden) bottom = Math.min(bottom, b.getBoundingClientRect().top - 10); }
+    return { top: $('barLib').getBoundingClientRect().bottom + 8, bottom };
+  },
+  when: () => mode === 'lib' && $('sheet').hidden,
+  label: () => {   // いちばん上に見えているものの名前
+    const sb = $('sbar'), y = sb.getBoundingClientRect().bottom + 10;
+    const el = document.elementFromPoint(40, Math.max(y, $('barLib').getBoundingClientRect().bottom + 10));
+    const li = el && el.closest('#libItems > li');
+    const n = li && (li.querySelector('.nm') || li.querySelector('.pcap'));
+    return n ? n.textContent : '';
+  },
+});
+window.addEventListener('scroll', () => libFS.show(), { passive: true });
 
 /* ---------- 整理：選んで移動・削除 ----------
    ブラウザからは元のファイルを動かせないので、ここでは「移動予定・削除予定」として一覧に反映しておき、
@@ -1679,12 +1926,15 @@ function findStrays() {
     return orig.has(rest);
   });
 }
-function relib(keepY) {   // 予定を変えたあと、同じフォルダを開いたまま一覧を作り直す
+function relib(keepY) {   // 予定を変えたあと、同じフォルダを開いたまま一覧を作り直す（検索中なら、検索の結果を作り直す）
   const at = cwd ? pathOf(cwd) : [];
   lib = buildLib(liveFiles(), libFromDir, true);
   let d = lib.root;
   for (const name of at) { const c = d.dirs.find((x) => x.name === name); if (!c) break; d = c; }
-  showLib(d, keepY);
+  cwd = d;
+  searchNodeC = null;
+  setMode('lib');
+  renderLib(keepY);
 }
 let ltT = 0;
 function ltoast(t, ms) {
@@ -1703,6 +1953,7 @@ function updateOrgUI() {
   $('orgBtn').setAttribute('aria-pressed', String(organizing));
   body.classList.toggle('organizing', organizing && inLib);
   $('orgBar').hidden = !(organizing && inLib);
+  $('orgNew').disabled = !!searchQ;   // 新しいフォルダは、フォルダを開いているときだけ
   const nSel = sel.size + seld.size;
   $('orgN').textContent = nSel ? nSel + '件' : '';
   $('orgMv').disabled = $('orgDel').disabled = !nSel;
@@ -1801,6 +2052,7 @@ const okName = (v) => !!v && v !== '.' && v !== '..' && !v.startsWith('.') && !/
    4列に並べ、中にフォルダがあるものは、そのすぐあとで行を変え、「〇〇 の中」として一段下げて並べる（左の線が、どこの中かを表す）。
    動かすファイルと名前が部分的に合うフォルダは枠を付け、最初からそこが見えるようにする */
 function openMoveSheet() {
+  const here = searchQ ? null : cwd;   // 検索の結果から選んだときは「いまここ」がない
   const box = sheetOpen((sel.size + seld.size) + '件の移動先');
   $('sheet').querySelector('.panel').classList.add('tall');   // タイルがたくさん見えるように、上まで広げる
   const nf = document.createElement('div');
@@ -1833,8 +2085,8 @@ function openMoveSheet() {
   rb.className = 'ftroot';
   rb.innerHTML = SVG_FOLDER + '<span class="nm"></span><span class="ftnote"></span>';
   rb.querySelector('.nm').textContent = lib.root.name;
-  rb.querySelector('.ftnote').textContent = lib.root === cwd ? 'いまのフォルダ' : 'いちばん上';
-  rb.disabled = lib.root === cwd;
+  rb.querySelector('.ftnote').textContent = lib.root === here ? 'いまのフォルダ' : 'いちばん上';
+  rb.disabled = lib.root === here;
   rb.addEventListener('click', () => moveSel([]));
   top.append(rb, plus(lib.root, top, false));
   box.appendChild(top);
@@ -1851,13 +2103,13 @@ function openMoveSheet() {
     t.querySelector('.nm').textContent = d.name;
     const cap = t.querySelector('.ftcap'), dp = pathOf(d).join('/');
     const inSel = [...seld].some((V) => dp === V || dp.startsWith(V + '/'));   // 選んだフォルダ（とその中）へは動かせない
-    const off = d === cwd || inSel;
+    const off = d === here || inSel;
     const st = dirState(d);
     if (st) cap.insertAdjacentHTML('beforeend', '<span class="mvtag">' + DIR_TAG[st] + '</span>');
-    if (d === cwd) cap.insertAdjacentHTML('beforeend', '<span class="mvtag">いまここ</span>');
+    if (d === here) cap.insertAdjacentHTML('beforeend', '<span class="mvtag">いまここ</span>');
     else if (seld.has(dp)) cap.insertAdjacentHTML('beforeend', '<span class="mvtag">選んだフォルダ</span>');
     if (off) { t.classList.add('cur'); t.setAttribute('aria-disabled', 'true'); } else t.tabIndex = 0;
-    t.setAttribute('aria-label', d.name + (d === cwd ? '（いまのフォルダ）' : inSel ? '（選んだフォルダなので、ここへは動かせません）' : 'へ移動') + (d.dirs.length ? '・中にフォルダ ' + d.dirs.length : ''));
+    t.setAttribute('aria-label', d.name + (d === here ? '（いまのフォルダ）' : inSel ? '（選んだフォルダなので、ここへは動かせません）' : 'へ移動') + (d.dirs.length ? '・中にフォルダ ' + d.dirs.length : ''));
     if (f) {
       const sp = t.querySelector('.th');
       sp._f = f;
@@ -1937,7 +2189,7 @@ function openMergeSheet() {
   const picked = [...sel], nPdf = picked.filter(isPdf).length;
   if (nPdf && nPdf < picked.length) { ltoast('動画とPDFは、いっしょに結合できません。どちらかだけ選んでください', 4000); return; }
   const video = nPdf === 0, what = video ? '動画' : 'PDF';
-  const order = (video ? cwd.vids : cwd.pdfs).filter((f) => sel.has(f));
+  const ln = listNode(), order = (video ? ln.vids : ln.pdfs).filter((f) => sel.has(f));   // 一覧の順（検索の結果からでも）
   if (order.length < 2) return;
   const box = sheetOpen(what + 'を結合（' + order.length + '件）');
   const list = document.createElement('div');
@@ -1961,7 +2213,7 @@ function openMergeSheet() {
     });
   };
   draw();
-  const dir = pathOf(cwd).join('/');
+  const dir = dirOf(inRoot(relOf(order[0])));   // できる場所：1つ目と同じフォルダ
   const ext = video ? (extOf(order[0].name) || '.mp4') : '.pdf';
   const a = titleOf(order[0]), z = titleOf(order[order.length - 1]);
   const nf = document.createElement('div');
@@ -1987,7 +2239,7 @@ function openMergeSheet() {
   if (video) { chk.textContent = '結合できるか確かめています…'; box.appendChild(chk); }
   const help = document.createElement('p');
   help.className = 'ohelp';
-  help.textContent = '「' + cwd.name + '」に新しい' + what + 'として作ります（元の合計 ' + fmtSize(total) + '）。「実行」でまとめて作り、Scriptableが置きます。'
+  help.textContent = '「' + (dir ? baseOf(dir) : lib.root.name) + '」に新しい' + what + 'として作ります（元の合計 ' + fmtSize(total) + '）。「実行」でまとめて作り、Scriptableが置きます。'
     + (video ? '画質はそのまま（再エンコードしません）。映像の形式・大きさ・向きと、音声の形式がそろっている動画だけ結合できます。' : '')
     + (total > 300 * 1048576 ? '大きいので、作るのに時間がかかったり、途中で止まったりすることがあります。' : '');
   box.appendChild(help);
@@ -2432,6 +2684,9 @@ function openHelpSheet() {
     '移動：整理で選んで「移動」（ファイルもフォルダも。フォルダは中のものごと）',
     '削除：整理で選んで「削除」（ファイルもフォルダも。フォルダは中のものごと、7日間は元に戻せます）',
     '整理の画面では、フォルダもファイルと同じく押すと選べます。中を開くのは右の「›」',
+    '検索：一覧のいちばん上の欄に名前を入れると、いまのフォルダの中（下のフォルダも）から探します。「全体」に切り替えも。見つかったものも、開く・整理がそのままできます',
+    '更新：一覧のいちばん上の「更新」で同じフォルダを選び直すと、いたフォルダ・位置に戻ります（iPhoneでは、アプリが自分でフォルダを読み直せないため、選び直しが要ります）',
+    '右のスクロールバー：スクロールすると出ます。つかんで上下に動かすと、速く移れます（いちばん上に見えているものの名前が出ます）',
     'どれも、まず「予定」になり（一覧に「〜予定」と出ます）、下のバーの「実行」でまとめて行います。予定は「整理」の一覧で1つずつ取り消せます']);
   const prep = sec('最初の準備（1回だけ）');
   ul(prep, ['Scriptableにスクリプト「' + S + '」を入れる（名前はそのまま）',
@@ -3168,7 +3423,7 @@ const pv = window.PdfView ? window.PdfView({
 }) : null;
 function openPdf(f) {
   if (!pv || busy) return;
-  pdfNode = cwd || (lib && lib.root) || null;
+  pdfNode = listNode() || (lib && lib.root) || null;   // 前後のPDF：検索の結果から開いたら、結果の中で
   pdfIdx = pdfNode ? pdfNode.pdfs.indexOf(f) : -1;
   lastKey = keyOf(f);
   markSeen(f);
@@ -3176,12 +3431,16 @@ function openPdf(f) {
   pv.open(f).catch(() => {});
 }
 function closePdf() {
-  if (lib && lib.list) showLib(cwd || lib.root);
+  if (lib && lib.list) { if (searchQ) { setMode('lib'); renderLib(); } else showLib(cwd || lib.root); }
   else { lib = null; setMode('start'); }
 }
 
 function useFiles(files, fromDir) {
   if (busy) return;
+  const back = fromDir && rootName && lib && lib.list && cwd && mode === 'lib'   // 同じフォルダを開き直したら、いたフォルダ・位置（検索も）に戻る
+    ? { root: rootName, path: pathOf(cwd), y: pickY != null ? pickY : window.scrollY, q: searchQ, all: searchAll } : null;
+  pickY = null;
+  if (searchQ) endSearch(true);
   sheetClose();
   vpath.clear(); gone.clear(); sel.clear(); cuts.clear(); pdel.clear(); strays = new Set(); newDirs.clear(); merges.length = 0;
   asNew.clear(); dmv.clear(); dgone.clear(); seld.clear();
@@ -3210,7 +3469,13 @@ function useFiles(files, fromDir) {
   lib = L;
   cwd = L.root;
   lastKey = '';
-  if (L.list) showLib(L.root);
+  if (L.list) {
+    const same = !!back && back.root === rootName;
+    let d = L.root;
+    if (same) for (const name of back.path) { const c = d.dirs.find((x) => x.name === name); if (!c) break; d = c; }
+    if (same && back.q) { cwd = d; searchQ = back.q; searchAll = back.all; $('q').value = back.q; setMode('lib'); renderLib(back.y); }
+    else showLib(d, same ? back.y : undefined);
+  }
   else if (L.root.pdfs.length) openPdf(L.root.pdfs[0]);
   else playAt(L.root, 0);
   if (otherPlans) setTimeout(() => ltoast('前の予定 ' + otherPlans + '件は、同じ名前の別のフォルダ「' + rootName + '」で作ったものなので、ここには出していません（そのフォルダを開くと出ます）', 8000), 400);
@@ -3222,6 +3487,9 @@ document.addEventListener('visibilitychange', () => {
   returnHint = false;
   setTimeout(() => ltoast('Scriptableで終わったら、下の「開き直す」で同じフォルダを選んでください。結果が出ます', 6000), 500);
 });
+let pickY = null;   // フォルダを選ぶボタンを押したときの位置
+document.querySelectorAll('label[for=dirIn]').forEach((l) => l.addEventListener('click', () => { pickY = mode === 'lib' ? window.scrollY : null; }));
+$('dirIn').addEventListener('cancel', () => { pickY = null; });
 $('dirIn').addEventListener('change', (e) => {
   const fs = Array.from(e.target.files || []);
   e.target.value = '';
@@ -3268,7 +3536,7 @@ edge.addEventListener('pointermove', (e) => {
   const now = performance.now();
   ls.v = (e.clientX - ls.lx) / Math.max(1, now - ls.lt);
   ls.lx = e.clientX; ls.lt = now; ls.dx = Math.max(0, dx);
-  const can = !!(cwd && cwd.parent);
+  const can = !!(searchQ || (cwd && cwd.parent));
   libSlide(can ? ls.dx : ls.dx * 0.3, can ? Math.max(0.4, 1 - ls.dx / 600) : 1, 0);
 });
 function forwardTap(x, y) {   // 左端の帯へのタップは、その下にある行やタイルを押したことにする
@@ -3286,7 +3554,7 @@ const endLibSwipe = (commit, e) => {
   if (g.dir !== 'x') return;
   libUl.classList.remove('moving');
   const w = libUl.clientWidth || innerWidth;
-  if (!(commit && mode === 'lib' && cwd && cwd.parent && flung(g.dx, g.v, w))) { libSlide(0, 1, 180); setTimeout(() => libSlide(0, 1, 0), 180); return; }
+  if (!(commit && mode === 'lib' && (searchQ || (cwd && cwd.parent)) && flung(g.dx, g.v, w))) { libSlide(0, 1, 180); setTimeout(() => libSlide(0, 1, 0), 180); return; }
   libSlide(w, 0, 160);
   setTimeout(() => {
     libSlide(-w * 0.3, 0, 0);
