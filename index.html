@@ -58,7 +58,7 @@ svg{display:block}
   <button class="ib" id="upBtn" aria-label="ひとつ上のフォルダへ" title="ひとつ上のフォルダへ"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5.5 8.5 12l6.5 6.5"/></svg></button>
   <nav class="path" id="libPath" aria-label="今いるフォルダ"></nav>
   <button class="ib" id="searchBtn" aria-label="検索" title="検索" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg></button>
-  <button class="ib" id="sortBtn" aria-label="並び替え" title="並び替え" hidden><svg class="ic" viewBox="0 0 24 24"><path d="M7.5 19V5M4 8.5 7.5 5 11 8.5M16.5 5v14M13 15.5l3.5 3.5 3.5-3.5"/></svg></button>
+  <button class="ib" id="sortBtn" aria-label="並び替え・表示" title="並び替え・表示" hidden><svg class="ic" viewBox="0 0 24 24"><path d="M7.5 19V5M4 8.5 7.5 5 11 8.5M16.5 5v14M13 15.5l3.5 3.5 3.5-3.5"/></svg></button>
   <button class="ib" id="orgBtn" aria-label="選んで移動・削除" title="選んで移動・削除" hidden><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="m8.3 12.3 2.5 2.5 4.9-5.3"/></svg></button>
   <label class="ib" for="dirIn" role="button" tabindex="0" aria-label="フォルダを開く（同じフォルダを選ぶと開き直して、いた場所に戻る）" title="フォルダを開く・開き直す"><svg class="ic" viewBox="0 0 24 24"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.2h8.5A1.5 1.5 0 0 1 21 9.7v7.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg></label>
   <label class="ib" for="fileIn" role="button" tabindex="0" aria-label="ファイルを選ぶ" title="ファイルを選ぶ"><svg class="ic" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M7.5 5v14M16.5 5v14M3.5 9.5h4M3.5 14.5h4M16.5 9.5h4M16.5 14.5h4"/></svg></label>
@@ -140,8 +140,29 @@ svg{display:block}
 body.m-pdf{overflow:hidden}
 #lib{min-height:calc(100vh - 56px);min-height:calc(100dvh - 56px)}
 /* 検索の欄：上のバーの🔍で出す。出ている間は、スクロールしても上についてくる */
-.sbar{position:sticky;top:var(--barH,56px);z-index:15;display:flex;align-items:center;gap:6px;padding:6px max(8px,env(safe-area-inset-right)) 6px max(8px,env(safe-area-inset-left));background:#000}
+.subbars{position:sticky;top:var(--barH,56px);z-index:15;background:#000}
+.sbar{display:flex;align-items:center;gap:6px;padding:6px max(8px,env(safe-area-inset-right)) 6px max(8px,env(safe-area-inset-left));background:#000}
 .sbar[hidden]{display:none}
+.hbar{padding:2px max(12px,env(safe-area-inset-right)) 7px max(12px,env(safe-area-inset-left));border-bottom:1px solid #3a1714}
+.hbar[hidden]{display:none}
+.hrow{display:flex;align-items:center;gap:8px;min-height:34px}
+.htx{flex:1;min-width:0;font-size:14px}
+.htx b{color:#ff6b61;font-variant-numeric:tabular-nums}
+.hx{flex:none;display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:10px;background:#1c1f25;color:var(--mute);cursor:pointer}
+.hx .ic{width:18px;height:18px}
+#hRange{display:block;width:100%;height:30px;margin:0;accent-color:#ff453a}
+.hst{color:var(--mute);font-size:12px;line-height:1.5;font-variant-numeric:tabular-nums}
+.hst .hn{color:#ff6b61;font-weight:600}
+.pitem.heavy .pth{box-shadow:0 0 0 3px #ff453a}
+.pitem.heavy.picked .pth,.pitem.heavy.last .pth{box-shadow:0 0 0 2px var(--keep),0 0 0 5px #ff453a}
+.pth .ppp{position:absolute;left:4px;top:4px;z-index:2;padding:0 6px;border-radius:6px;background:rgba(0,0,0,.72);color:#fff;font-size:11px;line-height:1.6;font-variant-numeric:tabular-nums;pointer-events:none}
+.pitem.heavy .ppp{background:#ff453a}
+body.organizing .pth .ppp{left:34px}
+.ditem.heavy::after{content:'';position:absolute;inset:0;z-index:4;border:3px solid #ff453a;border-radius:inherit;pointer-events:none}
+.ditem.heavy.picked::after{inset:2px}
+.ditem .hv{flex:none;padding:0 6px;border-radius:6px;background:rgba(255,69,58,.2);color:#ff6b61;font-size:11.5px;line-height:1.6;white-space:nowrap}
+#sortBtn{position:relative}
+#sortBtn.hv::after{content:'';position:absolute;top:7px;right:5px;width:8px;height:8px;border-radius:50%;background:#ff453a}
 #barLib .ib{width:40px}
 #searchBtn.on{color:var(--keep)}
 .sfield{flex:1;min-width:0;display:flex;align-items:center;gap:6px;height:38px;padding:0 4px 0 10px;border-radius:11px;background:#1c1f25;color:var(--mute);cursor:text}
@@ -316,9 +337,19 @@ body.organizing .dgo .chev{color:var(--ink)}
 .items.moving{will-change:transform}
 </style>
 <section id="lib" hidden>
-  <div class="sbar" id="sbar" hidden>
-    <label class="sfield"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg><input id="q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="名前で検索" aria-label="名前で検索"><button type="button" class="sclr" id="qClr" aria-label="検索のことばを消す" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m7.5 7.5 9 9M16.5 7.5l-9 9"/></svg></button></label>
-    <button type="button" class="sbtn" id="qCancel">キャンセル</button>
+  <div class="subbars" id="subbars">
+    <div class="sbar" id="sbar" hidden>
+      <label class="sfield"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg><input id="q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="名前で検索" aria-label="名前で検索"><button type="button" class="sclr" id="qClr" aria-label="検索のことばを消す" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m7.5 7.5 9 9M16.5 7.5l-9 9"/></svg></button></label>
+      <button type="button" class="sbtn" id="qCancel">キャンセル</button>
+    </div>
+    <div class="hbar" id="hbar" hidden>
+      <div class="hrow">
+        <span class="htx">1ページあたり <b id="hVal"></b> を超えるPDFに赤い枠</span>
+        <button type="button" class="hx" id="hX" aria-label="赤い枠をやめる" title="赤い枠をやめる"><svg class="ic" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+      </div>
+      <input type="range" id="hRange" min="0" max="18" step="1" value="10" aria-label="しきい値（1ページあたりの大きさ）">
+      <div class="hst" id="hSt" aria-live="polite"></div>
+    </div>
   </div>
   <div class="sscope" id="sscope" role="radiogroup" aria-label="検索する場所" hidden></div>
   <ul class="items" id="libItems"></ul>
@@ -1179,7 +1210,7 @@ async function ensureMeta(node) {
   renderLib(y);
 }
 function openSortSheet() {
-  const box = sheetOpen('並び替え');
+  const box = sheetOpen('並び替え・表示');
   for (const x of SORTS) {
     const r = document.createElement('div');
     r.className = 'srow';
@@ -1197,9 +1228,23 @@ function openSortSheet() {
     }
     box.appendChild(r);
   }
+  const hr = document.createElement('div');   // 表示：重いPDFに赤い枠
+  hr.className = 'srow hvrow';
+  hr.innerHTML = '<span class="sk">重いPDFに赤い枠</span>';
+  for (const [lab, on] of [['付ける', true], ['付けない', false]]) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn sm' + (heavy.on === on ? ' primary' : '');
+    b.textContent = lab;
+    if (heavy.on === on) b.setAttribute('aria-pressed', 'true');
+    b.addEventListener('click', () => { sheetClose(); if (heavy.on !== on) setHeavy(on); });
+    hr.appendChild(b);
+  }
+  box.appendChild(hr);
   const help = document.createElement('p');
   help.className = 'ohelp';
-  help.textContent = '作成日は、ファイルの中に記録された日時です（動画は撮影や書き出しの日時、PDFは作った日時）。記録がないものは更新日で並べます。フォルダは中のファイルで並べます（日付はいちばん新しいもの、長さは数）。';
+  help.textContent = '作成日は、ファイルの中に記録された日時です（動画は撮影や書き出しの日時、PDFは作った日時）。記録がないものは更新日で並べます。フォルダは中のファイルで並べます（日付はいちばん新しいもの、長さは数）。'
+    + '重いPDF：1ページあたりの大きさ（ファイルの大きさ÷ページ数）がしきい値を超えるPDFと、それが入ったフォルダに赤い枠を付けます。しきい値は一覧の上のスライダーで変えられます。';
   box.appendChild(help);
   const hb = document.createElement('button');
   hb.type = 'button';
@@ -1295,6 +1340,7 @@ function renderLib(keepY) {
     if (st) b.querySelector('.nm').insertAdjacentHTML('afterend', '<span class="mvtag">' + DIR_TAG[st] + '</span>');
     b.setAttribute('aria-label', d.name + '（' + (st ? DIR_TAG[st] + '・' : '') + countText(d) + '）');
     b._dp = pathOf(d).join('/');
+    b._node = d;
     if (seld.has(b._dp)) b.classList.add('picked');
     b.addEventListener('click', (e) => {   // 整理のときは、ファイルと同じく押すと選ぶ（右の › で中を開く）
       if (organizing && !e.target.closest('.dgo')) { toggleSelD(b); return; }
@@ -1376,6 +1422,7 @@ function renderLib(keepY) {
   }
   upFrom = null;
   updateOrgUI();
+  if (heavy.on) heavyKick(); else heavyPaint();   // 重いPDFの赤い枠
   if (needsMeta()) ensureMeta(node);
   if (keepY != null) window.scrollTo(0, keepY);
   else if (lastEl) lastEl.scrollIntoView({ block: 'center' });
@@ -1495,6 +1542,191 @@ $('qCancel').addEventListener('click', () => endSearch());
 const setBarH = () => { const b = $('barLib'); if (!b.hidden) document.documentElement.style.setProperty('--barH', b.offsetHeight + 'px'); };
 window.addEventListener('resize', setBarH);
 
+/* ---------- 重いPDF：1ページあたりの大きさ（ファイルの大きさ÷ページ数）が、しきい値を超えるPDFと、それが入ったフォルダに赤い枠 ----------
+   ページ数は、ファイルの最初と最後の少しから読む（読めないときは pdf.js で要る所だけ）。数えたものは端末に残すので、2回目からはすぐ */
+const HEAVY_STEPS = [20e3, 30e3, 50e3, 70e3, 100e3, 150e3, 200e3, 300e3, 500e3, 700e3, 1e6, 1.5e6, 2e6, 3e6, 5e6, 7e6, 10e6, 15e6, 20e6];
+const heavy = (() => {   // on：赤い枠を付けるか、i：しきい値（HEAVY_STEPS の何番目か）。次に開いたときも同じに
+  try {
+    const v = JSON.parse(localStorage.getItem('vc-heavy') || 'null');
+    if (v && Number.isInteger(v.i) && v.i >= 0 && v.i < HEAVY_STEPS.length) return { on: !!v.on, i: v.i };
+  } catch (e) {}
+  return { on: false, i: HEAVY_STEPS.indexOf(1e6) };
+})();
+const heavySave = () => { try { localStorage.setItem('vc-heavy', JSON.stringify(heavy)); } catch (e) {} };
+const heavyLimit = () => HEAVY_STEPS[heavy.i];
+const limText = (v) => (v >= 1e6 ? v / 1e6 + ' MB' : v / 1e3 + ' KB');
+const pkeyOf = (f) => f.name + '|' + f.size + '|' + f.lastModified;   // 名前・大きさ・日時が同じなら、同じファイル
+const pageN = new Map();   // 数えたページ数
+const pageFail = new Set();   // 数えられなかったもの（パスワード付き・壊れたものなど）。開き直したら、また試す
+const perPage = (f) => { const n = pageN.get(pkeyOf(f)); return n > 0 ? f.size / n : 0; };
+const isHeavy = (f) => perPage(f) > heavyLimit();
+const PDB = (() => {   // 数えたページ数を端末に残す（小さいので消さない）
+  let dbp = null;
+  const open = () => dbp || (dbp = new Promise((res) => {
+    try {
+      const rq = indexedDB.open('vc-pdfpages', 1);
+      rq.onupgradeneeded = () => rq.result.createObjectStore('p', { keyPath: 'k' });
+      rq.onsuccess = () => res(rq.result);
+      rq.onerror = rq.onblocked = () => res(null);
+    } catch (e) { res(null); }
+  }));
+  const req = (rq) => new Promise((res) => { rq.onsuccess = () => res(rq.result); rq.onerror = () => res(null); });
+  return {
+    async all() {
+      const db = await open();
+      if (!db) return [];
+      try { return (await req(db.transaction('p').objectStore('p').getAll())) || []; } catch (e) { return []; }
+    },
+    async put(rec) {
+      const db = await open();
+      if (!db) return;
+      try { db.transaction('p', 'readwrite').objectStore('p').put(rec); } catch (e) {}
+    },
+  };
+})();
+let pdbP = null, pdbDone = false;
+const pdbLoad = () => pdbP || (pdbP = PDB.all().then((rs) => { for (const r of rs) if (r && r.n > 0) pageN.set(r.k, r.n); pdbDone = true; }));
+/* ページ数を、ファイルの最初と最後の 64KB から：最後の trailer の /Root → カタログの /Pages → いちばん上のページの束の /Count。
+   あとから書き足したファイル（/Prev がある）や、圧縮されて読めないときは 0（pdf.js で数える） */
+async function quickPages(f) {
+  const N = 65536, dec = new TextDecoder('latin1');
+  const head = dec.decode(await f.slice(0, Math.min(N, f.size)).arrayBuffer());
+  const tail = f.size > N ? dec.decode(await f.slice(Math.max(N, f.size - N)).arrayBuffer()) : '';
+  const t = head + '\n' + tail;
+  const at = Math.max(t.lastIndexOf('trailer'), t.lastIndexOf('/XRef'));
+  if (at < 0) return 0;
+  const tr = t.slice(at, at + 2000);
+  if (/\/Prev\b/.test(tr)) return 0;
+  const root = /\/Root\s+(\d+)\s+(\d+)\s+R/.exec(tr);
+  if (!root) return 0;
+  const obj = (n, g) => {   // いちばん後ろにある「n g obj … endobj」の中身
+    let last = null;
+    for (const m of t.matchAll(new RegExp('(?:^|[^0-9])' + n + '\\s+' + g + '\\s+obj\\b([^]*?)endobj', 'g'))) last = m[1];
+    return last;
+  };
+  const cat = obj(root[1], root[2]);
+  const pr = cat && /\/Pages\s+(\d+)\s+(\d+)\s+R/.exec(cat);
+  if (!pr) return 0;
+  const pg = obj(pr[1], pr[2]);
+  if (!pg || !/\/Type\s*\/Pages\b/.test(pg)) return 0;
+  const c = /\/Count\s+(\d+)/.exec(pg);
+  return c ? +c[1] : 0;
+}
+async function countPages(f) {
+  const tk = TKEY_V + 'tile|' + pkeyOf(f);   // 一覧の絵を作ったときに pdf.js で数えたもの
+  const r = thumbCache.get(tk) || await TDB.get(tk);
+  if (r && r.pages) return r.pages;
+  let n = 0;
+  try { n = await quickPages(f); } catch (e) { n = 0; }
+  if (n > 0) return n;
+  try {
+    const o = await openPdfDoc(f);
+    try { n = o.doc.numPages; } finally { o.task.destroy(); }
+  } catch (e) { n = 0; }
+  return n;
+}
+let heavyQ = [], heavyBusy = false, heavyIn = 0, heavyT = 0, heavyRaf = 0;
+function heavyKick() {   // まだ数えていないPDFを数える。いま見ているフォルダの中から先に
+  if (!heavy.on || !lib) { heavyPaint(); return; }
+  if (!pdbDone) { pdbLoad().then(() => { if (heavy.on) heavyKick(); }); heavyPaint(); return; }
+  const seen = new Set(), q = [];
+  const walk = (d) => {
+    for (const f of d.pdfs) {
+      if (seen.has(f)) continue;
+      seen.add(f);
+      const k = pkeyOf(f);
+      if (!pageN.has(k) && !pageFail.has(k)) q.push(f);
+    }
+    d.dirs.forEach(walk);
+  };
+  if (cwd) walk(cwd);
+  walk(lib.root);
+  heavyQ = q;
+  if (q.length && !heavyBusy) heavyRun();
+  heavyPaint();
+}
+async function heavyRun() {
+  heavyBusy = true;
+  const worker = async () => {
+    while (heavy.on && heavyQ.length) {
+      const f = heavyQ.shift(), k = pkeyOf(f);
+      if (pageN.has(k) || pageFail.has(k)) continue;
+      heavyIn++;
+      let n = 0;
+      try { n = await countPages(f); } catch (e) { n = 0; }
+      heavyIn--;
+      if (n > 0) { pageN.set(k, n); PDB.put({ k, n }); } else pageFail.add(k);
+      heavyLater();
+    }
+  };
+  try { await Promise.all([worker(), worker()]); } finally { heavyBusy = false; }
+  heavyPaint();
+}
+const heavyLater = () => { if (!heavyT) heavyT = setTimeout(() => { heavyT = 0; heavyPaint(); }, 500); };
+function heavyPaint() {   // 一覧の赤い枠と数を、いまのページ数としきい値で付け直す（一覧は作り直さない）
+  const on = heavy.on && !!lib;
+  $('hbar').hidden = !on;
+  $('sortBtn').classList.toggle('hv', heavy.on);
+  const cnt = new Map();   // フォルダ → 中（下のフォルダも）の重いPDFの数
+  if (on) {
+    const up = (d) => { let c = 0; for (const f of d.pdfs) if (isHeavy(f)) c++; for (const x of d.dirs) c += up(x); cnt.set(d, c); return c; };
+    up(lib.root);
+  }
+  const ul = $('libItems');
+  for (const b of ul.querySelectorAll('.pitem')) {
+    const f = b._f;
+    if (!f) continue;
+    const p = on ? perPage(f) : 0;
+    b.classList.toggle('heavy', on && isHeavy(f));
+    let s = b.querySelector('.ppp');
+    if (p) {
+      if (!s) { s = document.createElement('span'); s.className = 'ppp'; b.querySelector('.pth').appendChild(s); }
+      s.textContent = fmtSize(p) + '/ページ';
+    } else if (s) s.remove();
+  }
+  for (const b of ul.querySelectorAll('.ditem')) {
+    const d = b._node;
+    if (!d) continue;
+    const c = on ? cnt.get(d) || 0 : 0;
+    b.classList.toggle('heavy', c > 0);
+    if (b.dataset.al0 == null) b.dataset.al0 = b.getAttribute('aria-label') || '';
+    b.setAttribute('aria-label', b.dataset.al0 + (c ? '（重いPDF ' + c + '）' : ''));
+    let s = b.querySelector('.hv');
+    if (c) {
+      if (!s) { s = document.createElement('span'); s.className = 'hv'; b.querySelector('.ct').after(s); }
+      s.textContent = '重いPDF ' + c;
+    } else if (s) s.remove();
+  }
+  if (!on) return;
+  $('hVal').textContent = limText(heavyLimit());
+  if (+$('hRange').value !== heavy.i) $('hRange').value = heavy.i;
+  const here = cwd || lib.root, st = $('hSt'), left = heavyQ.length + heavyIn;
+  let unk = 0;
+  if (!left) { const walk = (d) => { for (const f of d.pdfs) if (pageFail.has(pkeyOf(f))) unk++; d.dirs.forEach(walk); }; walk(here); }
+  st.textContent = '「' + here.name + '」の中：赤い枠のPDF ';
+  const n = document.createElement('span');
+  n.className = 'hn';
+  n.textContent = (cnt.get(here) || 0) + '件';
+  st.appendChild(n);
+  if (left) st.append('・ページ数を数えています（あと ' + left + '件）');
+  else if (unk) st.append('・ページ数が読めないPDF ' + unk + '件');
+}
+function setHeavy(on) {   // 赤い枠を付ける・やめる（帯のぶん、見えていた所がずれないように）
+  const y = window.scrollY, was = $('hbar').hidden ? 0 : $('hbar').offsetHeight;
+  heavy.on = on;
+  heavySave();
+  if (on) heavyKick(); else heavyPaint();
+  const now = $('hbar').hidden ? 0 : $('hbar').offsetHeight;
+  if (y > 0 && now !== was) window.scrollTo(0, Math.max(0, y + now - was));
+}
+$('hRange').max = HEAVY_STEPS.length - 1;
+$('hRange').addEventListener('input', () => {
+  heavy.i = Math.max(0, Math.min(HEAVY_STEPS.length - 1, +$('hRange').value || 0));
+  if (!heavyRaf) heavyRaf = requestAnimationFrame(() => { heavyRaf = 0; heavyPaint(); });
+});
+$('hRange').addEventListener('change', heavySave);
+$('hX').addEventListener('click', () => setHeavy(false));
+
 /* ---------- 右のスクロールバー：大きめ。スクロールすると出て、つかんで上下に動かせる ---------- */
 function fastScroll(o) {   // o：box（置く所）・getY・setY・maxY・viewH・area（上下の端）・label（動かす間に出すことば）・when（出してよいか）
   const bar = document.createElement('div');
@@ -1569,7 +1801,7 @@ const libFS = fastScroll({
   },
   when: () => mode === 'lib' && $('sheet').hidden,
   label: () => {   // いちばん上に見えているものの名前
-    const sb = $('sbar'), y = sb.getBoundingClientRect().bottom + 10;
+    const sb = $('subbars'), y = sb.getBoundingClientRect().bottom + 10;
     const el = document.elementFromPoint(40, Math.max(y, $('barLib').getBoundingClientRect().bottom + 10));
     const li = el && el.closest('#libItems > li');
     const n = li && (li.querySelector('.nm') || li.querySelector('.pcap'));
@@ -2728,6 +2960,7 @@ function openHelpSheet() {
     '移動：整理で選んで「移動」（ファイルもフォルダも。フォルダは中のものごと）',
     '削除：整理で選んで「削除」（ファイルもフォルダも。フォルダは中のものごと、7日間は元に戻せます）',
     '整理の画面では、フォルダもファイルと同じく押すと選べます。中を開くのは右の「›」',
+    '重いPDF：上のバーの↑↓（並び替え・表示）→「重いPDFに赤い枠」の「付ける」。1ページあたりの大きさ（ファイルの大きさ÷ページ数）がしきい値を超えるPDFと、それが入ったフォルダに赤い枠が付きます。しきい値は一覧の上のスライダーで（20 KB〜20 MB）。PDFの左上に1ページあたりの大きさ、フォルダに中の数が出ます。×でやめます',
     '検索：上のバーの🔍で欄が出ます。名前を入れると、いまのフォルダの中（下のフォルダも）から探します。「全体」に切り替えも。見つかったものも、開く・整理がそのままできます。「キャンセル」か🔍でしまいます',
     '開き直す：上のバーの📁で同じフォルダを選ぶと、いたフォルダ・位置に戻ります（iPhoneでは、アプリが自分でフォルダを読み直せないため、選び直しが要ります）',
     '一覧に出るのは、中に動画かPDFがあるフォルダだけです（空のフォルダ・ほかのファイルだけのフォルダは出ません。ファイルAppにはあります）',
