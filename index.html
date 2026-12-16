@@ -57,9 +57,10 @@ svg{display:block}
 <header class="bar" id="barLib" hidden>
   <button class="ib" id="upBtn" aria-label="ひとつ上のフォルダへ" title="ひとつ上のフォルダへ"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5.5 8.5 12l6.5 6.5"/></svg></button>
   <nav class="path" id="libPath" aria-label="今いるフォルダ"></nav>
+  <button class="ib" id="searchBtn" aria-label="検索" title="検索" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg></button>
   <button class="ib" id="sortBtn" aria-label="並び替え" title="並び替え" hidden><svg class="ic" viewBox="0 0 24 24"><path d="M7.5 19V5M4 8.5 7.5 5 11 8.5M16.5 5v14M13 15.5l3.5 3.5 3.5-3.5"/></svg></button>
   <button class="ib" id="orgBtn" aria-label="選んで移動・削除" title="選んで移動・削除" hidden><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="m8.3 12.3 2.5 2.5 4.9-5.3"/></svg></button>
-  <label class="ib" for="dirIn" role="button" tabindex="0" aria-label="別のフォルダを開く" title="別のフォルダを開く"><svg class="ic" viewBox="0 0 24 24"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.2h8.5A1.5 1.5 0 0 1 21 9.7v7.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg></label>
+  <label class="ib" for="dirIn" role="button" tabindex="0" aria-label="フォルダを開く（同じフォルダを選ぶと開き直して、いた場所に戻る）" title="フォルダを開く・開き直す"><svg class="ic" viewBox="0 0 24 24"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.2h8.5A1.5 1.5 0 0 1 21 9.7v7.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg></label>
   <label class="ib" for="fileIn" role="button" tabindex="0" aria-label="ファイルを選ぶ" title="ファイルを選ぶ"><svg class="ic" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M7.5 5v14M16.5 5v14M3.5 9.5h4M3.5 14.5h4M16.5 9.5h4M16.5 14.5h4"/></svg></label>
 </header>
 <header class="bar" id="barPlay" hidden><h1 id="title"></h1></header>
@@ -138,10 +139,11 @@ svg{display:block}
 .cap .mk .ic{width:15px;height:15px}
 body.m-pdf{overflow:hidden}
 #lib{min-height:calc(100vh - 56px);min-height:calc(100dvh - 56px)}
-/* 検索と更新：一覧のいちばん上。下へスクロールすると隠れ、少し上へ戻すと出る（検索中はいつも出す） */
-.sbar{position:sticky;top:var(--barH,56px);z-index:15;display:flex;align-items:center;gap:6px;padding:6px max(8px,env(safe-area-inset-right)) 6px max(8px,env(safe-area-inset-left));background:#000;transition:transform .22s ease}
-.sbar.away{transform:translateY(calc(-100% - 2px))}
-body.searching .sbar{transform:none}
+/* 検索の欄：上のバーの🔍で出す。出ている間は、スクロールしても上についてくる */
+.sbar{position:sticky;top:var(--barH,56px);z-index:15;display:flex;align-items:center;gap:6px;padding:6px max(8px,env(safe-area-inset-right)) 6px max(8px,env(safe-area-inset-left));background:#000}
+.sbar[hidden]{display:none}
+#barLib .ib{width:40px}
+#searchBtn.on{color:var(--keep)}
 .sfield{flex:1;min-width:0;display:flex;align-items:center;gap:6px;height:38px;padding:0 4px 0 10px;border-radius:11px;background:#1c1f25;color:var(--mute);cursor:text}
 .sfield>.ic{flex:none;width:18px;height:18px}
 .sfield input{flex:1;min-width:0;height:100%;padding:0;border:0;background:transparent;color:var(--ink);font:inherit;font-size:16px;outline:none;-webkit-appearance:none;appearance:none}
@@ -313,10 +315,9 @@ body.organizing .dgo .chev{color:var(--ink)}
 .items.moving{will-change:transform}
 </style>
 <section id="lib" hidden>
-  <div class="sbar" id="sbar">
+  <div class="sbar" id="sbar" hidden>
     <label class="sfield"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg><input id="q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="名前で検索" aria-label="名前で検索"><button type="button" class="sclr" id="qClr" aria-label="検索のことばを消す" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m7.5 7.5 9 9M16.5 7.5l-9 9"/></svg></button></label>
-    <label class="sbtn" id="reBtn" for="dirIn" role="button" tabindex="0" aria-label="更新（同じフォルダを開き直す）" title="同じフォルダを開き直す"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95"/><path d="M19 4.5V9h-4.5"/></svg>更新</label>
-    <button type="button" class="sbtn" id="qCancel" hidden>キャンセル</button>
+    <button type="button" class="sbtn" id="qCancel">キャンセル</button>
   </div>
   <div class="sscope" id="sscope" role="radiogroup" aria-label="検索する場所" hidden></div>
   <ul class="items" id="libItems"></ul>
@@ -484,6 +485,7 @@ let file = null, url = null, dur = 0, segs = [], kf = null, movie = null, movieP
 let rate = 1, step = 10, busy = false, outBlob = null, outURL = null, outName = 'cut.mp4';
 let ff = null, engineReady = false, thumbToken = 0, flashTimer = 0;
 let lib = null, cwd = null, mode = 'start', playNode = null, playIdx = -1, lastKey = '', editing = false;
+let searchQ = '', searchAll = true, searchNodeC = null, searchT = 0, searchOpen = false;   // 検索：ことば・全体か・結果・待ち・欄が出ているか
 /* 整理：移動予定のファイルの仮の場所、削除予定、選んでいるもの */
 const vpath = new Map(), gone = new Set(), sel = new Set();
 const cuts = new Map(), pdel = new Map();   // あとで書き出す：動画は残す区間、PDFは削除するページ
@@ -797,7 +799,7 @@ function setMode(m) {
   $('barLib').hidden = $('lib').hidden = m !== 'lib';
   $('barPlay').hidden = $('player').hidden = m !== 'play';
   if (m !== 'start') $('notice').hidden = true;
-  if (m === 'lib') { runThumbQ(); setBarH(); } else libFS.hide();
+  if (m === 'lib') { runThumbQ(); setBarH(); } else { libFS.hide(); if (!searchQ) searchOpen = false; }
   updateOrgUI();
 }
 
@@ -1390,7 +1392,6 @@ function goUp() {
 /* ---------- 検索：名前で、開いたフォルダ全体か、いまのフォルダの中（下のフォルダも）から ----------
    ひらがな・カタカナ、大文字・小文字、全角・半角は区別しない。空白で区切ると、全部を含むもの。
    見つかったフォルダ・動画・PDFを、ふだんの一覧と同じ行で出し（場所を添える）、開く・整理（選んで移動・削除・名前）もそのまま使える */
-let searchQ = '', searchAll = true, searchNodeC = null, searchT = 0;
 const SEARCH_MAX = 300;
 const fold = (s) => String(s).normalize('NFKC').toLowerCase().replace(/[ぁ-ゖ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60));
 const listNode = () => (searchQ && lib ? searchNode() : cwd);
@@ -1431,13 +1432,15 @@ function markText(el, text, terms) {
   }
 }
 function syncSearchUI() {
-  const q = $('q'), focused = document.activeElement === q, on = !!searchQ || focused;
-  body.classList.toggle('searching', on);
-  $('qCancel').hidden = !on;
-  $('reBtn').hidden = on || !libFromDir;
+  const q = $('q');
+  if (searchQ) searchOpen = true;
+  body.classList.toggle('searching', searchOpen);
+  $('sbar').hidden = !searchOpen;
+  $('searchBtn').classList.toggle('on', searchOpen);
+  $('searchBtn').setAttribute('aria-pressed', String(searchOpen));
   $('qClr').hidden = !q.value;
   const deep = !!(lib && cwd && cwd !== lib.root);
-  q.placeholder = '「' + (lib ? (deep && !(on ? searchAll : false) ? cwd.name : lib.root.name) : '') + '」の中を検索';
+  q.placeholder = '「' + (lib ? (deep && !searchAll ? cwd.name : lib.root.name) : '') + '」の中を検索';
   const sc = $('sscope');
   sc.hidden = !(searchQ && deep);
   if (sc.hidden) return;
@@ -1460,37 +1463,33 @@ function runSearch() {
   searchNodeC = null;
   renderLib(0);
 }
-function endSearch(silent) {   // 検索をやめて、いまのフォルダの一覧に戻る
+function endSearch(silent) {   // 検索をやめて欄をしまい、いまのフォルダの一覧に戻る
   clearTimeout(searchT);
-  const had = !!searchQ;
+  const had = !!searchQ, h = searchOpen ? $('sbar').offsetHeight : 0;
   searchQ = '';
   searchNodeC = null;
+  searchOpen = false;
   $('q').value = '';
   if (document.activeElement === $('q')) $('q').blur();
   syncSearchUI();
   if (!silent && had && mode === 'lib') renderLib(0);
+  else if (!silent && h && window.scrollY > 0) window.scrollTo(0, Math.max(0, window.scrollY - h));   // 欄のぶん、見えていた所がずれないように
 }
-$('q').addEventListener('focus', () => {
-  if (!searchQ) searchAll = !(lib && cwd && cwd !== lib.root);   // はじめは、いまのフォルダの中から（いちばん上なら全体）
+function openSearch() {   // 上のバーの🔍：欄を出して、すぐ打てるように
+  if (mode !== 'lib' || !lib) return;
+  const y = window.scrollY;
+  searchOpen = true;
+  if (!searchQ) searchAll = !(cwd && cwd !== lib.root);   // はじめは、いまのフォルダの中から（いちばん上なら全体）
   syncSearchUI();
-});
+  if (y > 0) window.scrollTo(0, y + $('sbar').offsetHeight);   // 欄のぶん、見えていた所がずれないように
+  $('q').focus();   // 押した流れのまま（iPhoneでキーボードが出るように）
+}
+$('searchBtn').addEventListener('click', () => { if (searchOpen) endSearch(); else openSearch(); });
 $('q').addEventListener('blur', () => setTimeout(syncSearchUI, 0));
 $('q').addEventListener('input', () => { $('qClr').hidden = !$('q').value; clearTimeout(searchT); searchT = setTimeout(runSearch, 150); });
 $('q').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); runSearch(); $('q').blur(); } });
 $('qClr').addEventListener('click', () => { $('q').value = ''; runSearch(); $('q').focus(); });
 $('qCancel').addEventListener('click', () => endSearch());
-/* 更新：iPhoneのWebアプリは、自分でフォルダを読み直せないので、同じフォルダを選び直してもらう。選び直したら、いたフォルダ・位置に戻る */
-$('reBtn').addEventListener('click', () => ltoast('同じフォルダ「' + rootName + '」を選んで「開く」を押してください。いまの場所に戻ります', 5000));
-/* 検索と更新の欄：下へスクロールすると隠れ、少し上へ戻すと出る */
-let sbY = 0;
-window.addEventListener('scroll', () => {
-  const y = window.scrollY, sb = $('sbar');
-  if (mode !== 'lib') { sbY = y; return; }
-  if (body.classList.contains('searching') || y < sb.offsetHeight + 8) sb.classList.remove('away');
-  else if (y > sbY + 8) sb.classList.add('away');
-  else if (y < sbY - 8) sb.classList.remove('away');
-  if (Math.abs(y - sbY) > 8) sbY = y;
-}, { passive: true });
 const setBarH = () => { const b = $('barLib'); if (!b.hidden) document.documentElement.style.setProperty('--barH', b.offsetHeight + 'px'); };
 window.addEventListener('resize', setBarH);
 
@@ -2684,8 +2683,8 @@ function openHelpSheet() {
     '移動：整理で選んで「移動」（ファイルもフォルダも。フォルダは中のものごと）',
     '削除：整理で選んで「削除」（ファイルもフォルダも。フォルダは中のものごと、7日間は元に戻せます）',
     '整理の画面では、フォルダもファイルと同じく押すと選べます。中を開くのは右の「›」',
-    '検索：一覧のいちばん上の欄に名前を入れると、いまのフォルダの中（下のフォルダも）から探します。「全体」に切り替えも。見つかったものも、開く・整理がそのままできます',
-    '更新：一覧のいちばん上の「更新」で同じフォルダを選び直すと、いたフォルダ・位置に戻ります（iPhoneでは、アプリが自分でフォルダを読み直せないため、選び直しが要ります）',
+    '検索：上のバーの🔍で欄が出ます。名前を入れると、いまのフォルダの中（下のフォルダも）から探します。「全体」に切り替えも。見つかったものも、開く・整理がそのままできます。「キャンセル」か🔍でしまいます',
+    '開き直す：上のバーの📁で同じフォルダを選ぶと、いたフォルダ・位置に戻ります（iPhoneでは、アプリが自分でフォルダを読み直せないため、選び直しが要ります）',
     '右のスクロールバー：スクロールすると出ます。つかんで上下に動かすと、速く移れます（いちばん上に見えているものの名前が出ます）',
     'どれも、まず「予定」になり（一覧に「〜予定」と出ます）、下のバーの「実行」でまとめて行います。予定は「整理」の一覧で1つずつ取り消せます']);
   const prep = sec('最初の準備（1回だけ）');
@@ -3473,7 +3472,7 @@ function useFiles(files, fromDir) {
     const same = !!back && back.root === rootName;
     let d = L.root;
     if (same) for (const name of back.path) { const c = d.dirs.find((x) => x.name === name); if (!c) break; d = c; }
-    if (same && back.q) { cwd = d; searchQ = back.q; searchAll = back.all; $('q').value = back.q; setMode('lib'); renderLib(back.y); }
+    if (same && back.q) { cwd = d; searchQ = back.q; searchAll = back.all; searchOpen = true; $('q').value = back.q; setMode('lib'); renderLib(back.y); }
     else showLib(d, same ? back.y : undefined);
   }
   else if (L.root.pdfs.length) openPdf(L.root.pdfs[0]);
