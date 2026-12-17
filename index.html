@@ -293,6 +293,7 @@ body.hasbar .items{padding-bottom:96px}
 .onote{display:block;margin-top:3px;color:#ffd38a;font-size:12.5px;line-height:1.45;white-space:pre-line}
 .olinks{display:flex;flex-wrap:wrap;gap:8px;margin:12px 2px 2px}
 .olinks .btn{flex:none}
+.hnote{margin:8px 0 0;color:var(--mute);font-size:13px;line-height:1.55}
 .hsteps{margin:6px 0 4px;padding-left:20px;line-height:1.6}
 .hsec h3{margin:16px 4px 6px;font-size:15px}
 .hq{margin:12px 4px 2px;font-weight:700;font-size:14px}
@@ -522,6 +523,7 @@ let searchQ = '', searchAll = true, searchNodeC = null, searchT = 0, searchOpen 
 const vpath = new Map(), gone = new Set(), sel = new Set();
 const cuts = new Map(), pdel = new Map();   // あとで書き出す：動画は残す区間、PDFは削除するページ
 let exported = null;                         // まとめて書き出したもの（保存先で探す名前）
+let pdfViaFile = false;                       // PDFの編集を、このアプリで書き出して渡す（Scriptableで作れなかったときに選ぶ）
 let strays = new Set();                      // 書き出しの一時ファイルの残り（次の実行で片付ける）
 const newDirs = new Set();                   // 作る予定のフォルダ（開いたフォルダの中での場所）
 const merges = [];                           // 結合の予定：{ path（できるファイルの場所）, files（元のPDFか動画、順番どおり）, del（元を消す）, kind（'pdf' か 'video'） }
@@ -1901,8 +1903,8 @@ const handSave = (a) => { try { if (a.length) localStorage.setItem(handKey(), JS
 const newHandId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 function handPush(id, kind, data) {
   let ops = [];
-  try { const j = JSON.parse(data); ops = j.ops6 || j.ops; } catch (e) {}
-  const items = ops.filter((o) => o.op !== 'tmp').map((o) => ({ op: o.op, path: o.path }));
+  try { const j = JSON.parse(data); ops = j.ops9 || j.ops6 || j.ops; } catch (e) {}
+  const items = ops.filter((o) => o.op !== 'tmp').map((o) => ({ op: o.op, path: o.path, ...(o.make ? { make: 1 } : {}) }));
   handSave([{ id, at: Date.now(), kind, items }].concat(handLoad().filter((h) => h.id !== id)));
 }
 /* 開いたフォルダの見本：中のファイルをいくつか（場所・大きさ・日時）。Scriptableが同じ名前の別のフォルダと見分けるのに使う */
@@ -1927,7 +1929,12 @@ function exportedOK() {   // まとめて書き出した中身が、いまの予
   return need.every((o) => have.has(sigOf(o)));
 }
 const plainOps = () => opsList().map(({ f, files, m, ...o }) => o);
-const isBuild = (o) => o.op === 'cut' || o.op === 'pages' || o.op === 'merge';   // 書き出してから渡すもの
+/* 書き出してから渡すもの：動画のトリミング・結合。PDFの編集は、ふつうはScriptableが元のPDFから作る（ファイルを渡さないので、大きくても落ちない）。
+   Scriptableで作れなかったとき（「PDFを書き出して渡す」）と、とても大きいPDFは、ここで書き出して渡す */
+const PDF_SCRIPT_MAX = 300e6;
+const PDF_FILE_ALWAYS = /[?&]pdfvia=file(&|$)/.test(location.search);   // 確認用：PDFの編集も、いつも書き出して渡す
+const isPdfEdit = (o) => o.op === 'pages' || (o.op === 'merge' && o.kind === 'pdf');
+const isBuild = (o) => o.op === 'cut' || (o.op === 'merge' && o.kind === 'video') || (isPdfEdit(o) && (pdfViaFile || PDF_FILE_ALWAYS || (o.size || 0) > PDF_SCRIPT_MAX));
 const mergeOf = (f) => merges.find((m) => m.files.includes(f));
 /* 結合の元を削除・移動するときなど：その結合をやめる */
 function dropMerges(f) {
@@ -1972,8 +1979,9 @@ function saveOps() {
       localStorage.setItem('vc-fp|' + rootName, JSON.stringify(folderPrint(new Set(ops.flatMap((o) => [o.path].concat(Array.isArray(o.from) ? o.from : []))),
         ops.filter((o) => o.op === 'mvdir' || o.op === 'deldir').map((o) => o.path))));
     }
-    else { localStorage.removeItem(opsKey()); localStorage.removeItem('vc-fp|' + rootName); }
+    else { localStorage.removeItem(opsKey()); localStorage.removeItem('vc-fp|' + rootName); pdfViaFile = false; }
     if (exported) localStorage.setItem(expKey(), JSON.stringify(exported)); else localStorage.removeItem(expKey());
+    if (pdfViaFile) localStorage.setItem('vc-pdfvia|' + rootName, '1'); else localStorage.removeItem('vc-pdfvia|' + rootName);
   } catch (e) {}
   updateOrgUI();
 }
@@ -1982,6 +1990,7 @@ function restoreOps() {
   let ops = [];
   try { ops = JSON.parse(localStorage.getItem(opsKey()) || '[]'); } catch (e) {}
   try { exported = JSON.parse(localStorage.getItem(expKey()) || 'null'); } catch (e) { exported = null; }
+  try { pdfViaFile = localStorage.getItem('vc-pdfvia|' + rootName) === '1'; } catch (e) { pdfViaFile = false; }
   if (!Array.isArray(ops)) ops = [];
   const at = new Map(allFiles.map((f) => [inRoot(origOf(f)), f]));
   const oldThumbs = [];
@@ -2042,7 +2051,7 @@ function restoreOps() {
 }
 /* Scriptableでできなかった理由と、ここですること（Scriptableの記録の why から） */
 const WHY = {
-  staged: ['書き出したファイルがScriptableに届いていません', '「もう一度渡す」を押し、共有シートで「Run Script」→「' + ORG_SCRIPT + '」を選んでください'],
+  staged: ['書き出したファイルがScriptableに届いていません', '「もう一度渡す」→「保存」→ 共有シートで「ファイルに保存」を選び、このアプリで開いているフォルダ（その中ならどこでも）に保存してから、「Scriptableで続ける」を押してください'],
   orig: ['元のファイルがありません（ファイルアプリで名前を変えた・動かした・消した）', 'この予定を取り消して、開き直してから作り直してください'],
   diff: ['元のファイルが、編集したあとにほかで変わっていました', 'この予定を取り消して、開き直してからもう一度編集してください'],
   missing: ['ファイルがありません（ファイルアプリで名前を変えた・動かした・消した）', 'この予定を取り消してください'],
@@ -2053,7 +2062,13 @@ const WHY = {
   write: ['書き込めませんでした（空き容量が足りないか、フォルダにアクセスできません）', 'iPhoneの空き容量を確かめてから「Scriptableで続ける」を押してください'],
   stopped: ['途中で止まりました', '「Scriptableで続ける」を押してください'],
   other: ['うまくいきませんでした', '「Scriptableで続ける」を押してください。続くときは、この予定を取り消してやり直してください'],
+  pdflib: ['ScriptableでPDFを作る部品（pdf.js）を用意できませんでした（はじめての1回はインターネットが要ります）', '通信できるところで「Scriptableで続ける」を押してください。続くときは「PDFを書き出して渡す」を押してください'],
+  pdfread: ['このPDFは開けません（パスワード付きか、壊れています）', 'この予定を取り消してください'],
+  pdfedit: ['ScriptableでPDFを作れませんでした', '下の「PDFを書き出して渡す」を押してください（このアプリで書き出して、ファイルAppを通して渡します）'],
+  pdfcrash: ['PDFを作る途中で、Scriptableが止まりました（PDFが大きすぎるかもしれません）', '下の「PDFを書き出して渡す」を押してください（このアプリで書き出して、ファイルAppを通して渡します）'],
+  keep: ['結合・別名で保存ができなかったので、元のファイルは消していません', '結合・別名で保存の理由を見てください'],
 };
+const PDF_FALLBACK = new Set(['pdfedit', 'pdfcrash', 'pdflib']);   // 「PDFを書き出して渡す」を出す理由
 const opKey = (op, path) => (op === 'cut' || op === 'pages' || op === 'put' ? 'put' : op === 'merge' || op === 'add' ? 'add' : op) + '|' + path;
 const skey = (o) => ((o.op === 'cut' || o.op === 'pages') && o.as ? 'add|' + o.as : opKey(o.op, o.path));
 const hhmm = (at) => { const d = new Date(at); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -2844,7 +2859,11 @@ function openPendSheet() {
       : 'Scriptableで実行されなかったか（共有シートで別のものを選んだ・途中で閉じた）、まだ終わっていないようです。');
     stepsTo(n, ['下の「Scriptableで続ける」を押す', 'Scriptableで「受け取っていません」と出たら、ここに戻って「もう一度渡す」を押し、共有シートで「Run Script」→「<b></b>」を選ぶ'], ORG_SCRIPT);
     const h0 = handLoad()[0];
-    if (h0 && h0.items.some((it) => it.op === 'mvdir' || it.op === 'deldir')) {   // 古いスクリプトは、フォルダの予定を読めずに止まる
+    if (h0 && h0.items.some((it) => it.make)) {   // 古いスクリプトは、PDFを作る予定を読めずに止まる
+      const p9 = document.createElement('p');
+      p9.textContent = 'PDFの編集をScriptableでするには、Scriptableの「' + ORG_SCRIPT + '」第9版が要ります。古いままだと「実行できる予定がありません（読めない予定 1件）」と出て、何もしません。入れ替えてから「Scriptableで続ける」を押してください。';
+      n.appendChild(p9);
+    } else if (h0 && h0.items.some((it) => it.op === 'mvdir' || it.op === 'deldir')) {   // 古いスクリプトは、フォルダの予定を読めずに止まる
       const p6 = document.createElement('p');
       p6.textContent = 'フォルダの移動・名前変更・削除には、Scriptableの「' + ORG_SCRIPT + '」第6版が要ります。古いままだと「実行できる予定がありません（読めない予定 1件）」と出て、何もしません。入れ替えてから「Scriptableで続ける」を押してください。';
       n.appendChild(p6);
@@ -2878,7 +2897,7 @@ function openPendSheet() {
     if (nt) {
       const w = WHY[nt.why] || WHY.other, sp = document.createElement('span');
       sp.className = 'onote';
-      sp.textContent = '理由：' + w[0] + (nt.msg && (nt.why === 'other' || nt.why === 'write') ? '（' + nt.msg + '）' : '') + '\nすること：' + w[1];
+      sp.textContent = '理由：' + w[0] + (nt.msg && ['other', 'write', 'pdfedit', 'pdfread', 'diff'].includes(nt.why) ? '（' + nt.msg + '）' : '') + '\nすること：' + w[1];
       r.querySelector('.opt').appendChild(sp);
     }
     r.querySelector('button').addEventListener('click', () => {
@@ -2899,7 +2918,7 @@ function openPendSheet() {
   }
   const help = document.createElement('div');
   help.className = 'ohelp';
-  help.innerHTML = '「実行」で書き出しを作り、「保存」で開く共有シートから「Run Script」→「<b></b>」を選ぶと、Scriptableがまとめて実行します（削除・移動・名前変更があるときだけ、Scriptableで1回確かめます）。削除・置き換え・移動の前の状態には7日間、Scriptableで「<b></b>」を開いて「元に戻す」で戻せます。「片付け」は、前の書き出しで残った一時ファイルです。';
+  help.innerHTML = '「実行」でScriptableの「<b></b>」が開き、まとめて実行します（PDFの編集も、Scriptableが元のPDFから作ります。削除・移動・名前変更があるときだけ、Scriptableで1回確かめます）。動画のトリミング・結合があるときは、先に書き出して「保存」→「ファイルに保存」でこのフォルダに保存し、「Scriptableで実行」。削除・置き換え・移動の前の状態には7日間、Scriptableで「<b></b>」を開いて「元に戻す」で戻せます。「片付け」は、前の書き出しで残った一時ファイルです。';
   const bs = help.querySelectorAll('b');
   bs[0].textContent = bs[1].textContent = ORG_SCRIPT;
   box.appendChild(help);
@@ -2924,6 +2943,9 @@ function openPendSheet() {
   const h0 = handLoad()[0];
   const cont = !!(h0 && exportedOK() && ((recState && recState.norec) || opNotes.size));   // 渡したものの続き（Scriptableに残っている）
   if (exported && ops.some(isBuild)) sheetBtn('もう一度渡す', '', () => { exported = null; saveOps(); openExportSheet(); });
+  if (!pdfViaFile && ops.some((o) => isPdfEdit(o) && PDF_FALLBACK.has((opNotes.get(skey(o)) || {}).why))) {   // ScriptableでPDFを作れなかった：これまでの渡し方で
+    sheetBtn('PDFを書き出して渡す', '', () => { pdfViaFile = true; exported = null; saveOps(); openExportSheet(); });
+  }
   sheetBtn(cont ? 'Scriptableで続ける' : exportedOK() ? 'Scriptableで実行' : '書き出して実行', 'primary', () => { sheetClose(); runOps(false, cont ? h0.id : null); });
 }
 /* 手順の番号つきリスト。'<b></b>' のところに b を太字で入れる */
@@ -2947,12 +2969,12 @@ function openHelpSheet() {
   const ul = (d, items) => { const u = document.createElement('ul'); for (const t of items) { const li = document.createElement('li'); li.textContent = t; u.appendChild(li); } d.appendChild(u); };
   const flow = sec('いつもの流れ');
   stepsTo(flow, ['整理で予定を作る（作成・編集・移動・削除）→ 下のバーの「実行」',
-    '書き出しができたら「保存」→ 共有シートで「Run Script」→「<b></b>」',
-    'Scriptableで終わったら「OK」→ ここに戻って「開き直す」で同じフォルダを選ぶ',
+    'Scriptableの「<b></b>」が開いて、まとめて実行する（PDFのページ削除・結合も、Scriptableが元のPDFから作る）→ 終わったら「OK」',
+    'ここに戻って「開き直す」で同じフォルダを選ぶ',
     'できなかったものがあれば「整理」に理由とすることが出る'], S);
   const note = document.createElement('p');
   note.className = 'ha';
-  note.textContent = '書き出しのない予定（移動・名前変更・削除・フォルダ作成だけ）は、「実行」でそのままScriptableが開きます。';
+  note.textContent = '動画のトリミング・結合があるときは、2の前に書き出しになります：できたら「保存」→ 共有シートで「ファイルに保存」→ このアプリで開いているフォルダに保存 →「Scriptableで実行」。はじめてPDFを編集するときは、Scriptableが pdf.js（約1.9MB）をダウンロードします（通信が要ります）。';
   flow.appendChild(note);
   const can = sec('できること（動画・PDF・フォルダ）');
   ul(can, ['作成：フォルダ（整理の「フォルダ」）／結合（整理で動画どうし・PDFどうしを選んで「結合」）／別名で保存（編集画面。元はそのまま、同じフォルダに新しいファイル）',
@@ -2968,17 +2990,18 @@ function openHelpSheet() {
     'どれも、まず「予定」になり（一覧に「〜予定」と出ます）、下のバーの「実行」でまとめて行います。予定は「整理」の一覧で1つずつ取り消せます']);
   const prep = sec('最初の準備（1回だけ）');
   ul(prep, ['Scriptableにスクリプト「' + S + '」を入れる（名前はそのまま）',
-    'Scriptableの設定 → File Bookmarks →「＋」で、このアプリで開くフォルダ（またはその親）を追加。しなくても、Scriptableでその場で「フォルダを選ぶ」で選べます',
-    '共有シートに「Run Script」が見えないとき：共有シートのいちばん下の「アクションを編集」で「Run Script」をオン']);
+    'Scriptableの設定 → File Bookmarks →「＋」で、このアプリで開くフォルダ（またはその親）を追加。しなくても、Scriptableでその場で「フォルダを選ぶ」で選べます']);
   const qs = sec('こんなときは');
   for (const [q, a] of [
     ['「実行」を押してもScriptableが開かない', 'Scriptableが入っているか、スクリプトの名前がちょうど「' + S + '」か確かめてください。'],
-    ['共有シートに「Run Script」がない', '共有シートのいちばん下の「アクションを編集」→「Run Script」をオン。それでもなければ、Scriptableが入っているか確かめてください。'],
-    ['「Run Script」の中に「' + S + '」がない', 'Scriptableに「' + S + '」という名前でスクリプトが入っているか確かめてください（名前が少しでも違うと出ません）。'],
     ['Scriptableで「フォルダが見つかりません」', 'その画面の「フォルダを選ぶ」で、このアプリで開いているフォルダを選んでください。毎回聞かれないように、Scriptableの設定 → File Bookmarks に追加しておくと楽です。'],
-    ['Scriptableで「受け取っていません」／開き直すと「Scriptableの結果がありません」', '共有シートで「Run Script」以外を選んだか、途中で閉じたためです。「整理」→「Scriptableで続ける」。それでも「受け取っていません」なら「もう一度渡す」。'],
-    ['開き直すと毎回「結果が一度も書かれていません」', 'Scriptableのスクリプトが古いです。新しい「' + S + '」（第8版）に入れ替えてください。'],
-    ['Scriptableで「実行できる予定がありません（読めない予定が 1件）」', 'Scriptableのスクリプトが古い（第5版まで）ためです。フォルダの移動・名前変更・削除は第6版から。新しい「' + S + '」に入れ替えて、「整理」→「Scriptableで続ける」。'],
+    ['開き直すと「書き出したファイルがScriptableに届いていません」',
+      '動画の書き出しを、このアプリで開いているフォルダ（その中のどこでも）に「ファイルに保存」したか確かめてください。していなければ「整理」→「もう一度渡す」→「保存」→「ファイルに保存」→ そのフォルダに保存 →「Scriptableで続ける」。（共有シートの「Run Script」で渡すと、大きいファイルは届かないことがあります）'],
+    ['PDFの編集で「PDFを作る部品（pdf.js）を用意できませんでした」', 'はじめての1回は、Scriptableが pdf.js（約1.9MB）をダウンロードします。通信できるところで「整理」→「Scriptableで続ける」。'],
+    ['PDFの編集で「作れませんでした」「途中でScriptableが止まりました」', '「整理」→「PDFを書き出して渡す」で、このアプリで書き出して、ファイルAppを通して渡せます（とても大きいPDFは、はじめからこの方法になります）。'],
+    ['Scriptableで「受け取っていません」／開き直すと「Scriptableの結果がありません」', '「Scriptableで実行」を押していないか、途中で閉じたためです。「整理」→「Scriptableで続ける」。それでも「受け取っていません」なら「もう一度渡す」。'],
+    ['開き直すと毎回「結果が一度も書かれていません」', 'Scriptableのスクリプトが古いです。新しい「' + S + '」（第9版）に入れ替えてください。'],
+    ['Scriptableで「実行できる予定がありません（読めない予定が 1件）」', 'Scriptableのスクリプトが古いためです。PDFの編集は第9版から、フォルダの移動・名前変更・削除は第6版から。新しい「' + S + '」に入れ替えて、「整理」→「Scriptableで続ける」。'],
     ['整理でフォルダを押したら、開かずに選ばれた', '整理の画面では、フォルダもファイルと同じく押すと選びます。中を開くときは、右の「›」を押してください。'],
     ['動画を結合できない', '映像の形式・大きさ（解像度）・向きと、音声の形式（サンプリング周波数・チャンネル数）がそろっているMP4・MOVだけ結合できます（画質を落とさないよう、再エンコードしないため）。結合の画面に、どれとどれが違うかが出ます。'],
     ['「行き先に同じ名前のフォルダかファイルがあります」', 'このアプリで見たあとに、ファイルアプリで同じ名前のものを作ったためです。その予定を取り消し、開き直してから名前を変えて作り直してください（その中へ入れる予定も、いっしょにしていません）。'],
@@ -2999,7 +3022,9 @@ function openHelpSheet() {
     '同じ予定を2回渡しても、二度は実行しません',
     '同じ名前の別のフォルダは、中のファイルで見分けて使いません',
     'Scriptableに渡したものは、終わるまで（14日まで）Scriptableに残るので、やり直しは「Scriptableで続ける」だけ',
-    '元のファイルが、編集したあとにほかで変わっていたら、Scriptableは触らずに聞きます']);
+    '元のファイルが、編集したあとにほかで変わっていたら、Scriptableは触らずに聞きます',
+    'PDFは、置き換える前にできあがりを全部作って、ページ数を確かめます。元のPDFが編集したときと違えば（大きさ・日時・ページ数）、作りません',
+    '結合・別名で保存ができなかったときは、元のファイルの削除はしません']);
   sheetBtn('閉じる', 'primary', sheetClose);
 }
 $('pendOpen').addEventListener('click', openPendSheet);
@@ -3141,7 +3166,7 @@ async function openExportSheet() {
     return;
   }
   ui.stat.textContent = 'できました（' + built.length + '件・合計 ' + fmtSize(total) + '）';
-  ui.help.textContent = '「保存」を押すと共有シートが開きます。「Run Script」→「' + ORG_SCRIPT + '」を選ぶと、Scriptableが元のファイルと置き換えます（別名で保存・結合したものは新しいファイルとして置き、移動・削除の予定もいっしょに）。'
+  ui.help.textContent = '「保存」を押すと共有シートが開きます。「ファイルに保存」を選び、このアプリで開いているフォルダ「' + rootName + '」（その中ならどこでも）に保存してください。戻ったら「Scriptableで実行」を押すと、Scriptableがフォルダの中から見つけて元のファイルと置き換え、保存したものは片付けます（別名で保存・結合したものは新しいファイルとして置き、ほかの予定もいっしょに）。'
     + (built.length < need.length ? 'できなかったものは予定に残ります（結合できなかったときは、元のPDFも消しません）。理由を見て、その予定を取り消してください。' : '');
   expBuilt = { built, total };
   ui.btn.disabled = false;
@@ -3175,18 +3200,26 @@ function saveExports(ui) {
     returnHint = true;
     saveOps();
     setBar(ui.bar, 1);
-    ui.stat.textContent = '渡しました';
+    ui.stat.textContent = '保存しました';
     ui.help.textContent = '';
-    stepsTo(ui.help, ['Scriptableが開いたら、終わるまで待つ（「終わりました」などが出たら「OK」）',
-      'ここに戻って「開き直して結果を見る」を押し、同じフォルダ「<b></b>」を選ぶ',
-      'できなかったものがあれば、理由とすることが出ます'], rootName);
-    $('sheetF').textContent = '';
-    sheetBtn('困ったとき', '', openHelpSheet);
-    const re = document.createElement('label');
-    re.className = 'btn sm primary';
-    re.htmlFor = 'dirIn';
-    re.textContent = '開き直して結果を見る';
-    $('sheetF').appendChild(re);
+    stepsTo(ui.help, ['保存できたら（「ファイルに保存」で「<b></b>」へ）、下の「Scriptableで実行」を押す',
+      'Scriptableが開いたら、終わるまで待つ（「終わりました」などが出たら「OK」）',
+      'ここに戻って「開き直して結果を見る」を押し、同じフォルダ「<b></b>」を選ぶ'], rootName);
+    const nb = document.createElement('p');
+    nb.className = 'hnote';
+    nb.textContent = '共有シートで「Run Script」を選んでScriptableが動いたときは、「Scriptableで実行」は押さずに「開き直して結果を見る」へ（押しても、済んだものは二度しません）。';
+    ui.help.appendChild(nb);
+    const foot = (ran) => {
+      $('sheetF').textContent = '';
+      sheetBtn('困ったとき', '', openHelpSheet);
+      const re = document.createElement('label');
+      re.className = 'btn sm' + (ran ? ' primary' : '');
+      re.htmlFor = 'dirIn';
+      re.textContent = '開き直して結果を見る';
+      $('sheetF').appendChild(re);
+      if (!ran) sheetBtn('Scriptableで実行', 'primary', () => { runOps(false, hid); foot(true); });
+    };
+    foot(false);
   };
   const failed = (msg) => {
     ui.btn.disabled = false;
@@ -3210,7 +3243,7 @@ function saveExports(ui) {
     ui.btn.disabled = true;
     busyBar(ui.bar);
     ui.stat.textContent = '共有シートを準備しています…';
-    ui.help.textContent = '大きい動画があると、共有シートが開くまで時間がかかります（合計 ' + fmtSize(job.total) + '）。開いたら「Run Script」→「動画カッター整理」を選んでください。';
+    ui.help.textContent = '大きい動画があると、共有シートが開くまで時間がかかります（合計 ' + fmtSize(job.total) + '）。開いたら「ファイルに保存」→「' + rootName + '」に保存してください。';
     let p;
     try { p = navigator.share({ files }); } catch (e) { p = Promise.reject(e); }   // 押した操作の中で呼ぶ
     p.then(() => done(true), (e) => {
@@ -3235,13 +3268,24 @@ function sendOps(have) {   // Scriptableへ渡す内容：フォルダ作成・�
   for (const o of ops) if (o.op === 'mkdir') out.push({ op: 'mkdir', path: o.path });
   for (const o of ops) if (o.op === 'mvdir') out.push({ op: 'mvdir', path: o.path, to: o.to, name: o.name, n: o.n, fp: o.fp });   // fp：中にとどまるファイル1つ（同じフォルダか確かめる）
   const keepSrc = new Set();   // 結合できなかったものの元は消さない
+  /* PDFをScriptableで作る：元のPDF・消すページ（0から）・動画カッターで見たページ数と大きさ・日時（同じファイルか確かめる） */
+  const make = (from, dels, ns, sizes, mts) => ({ kind: 'pdf', from, dels: dels.map((d) => (d && d.length ? [...d].sort((a, b) => a - b) : null)),
+    ns: ns.map((n) => (typeof n === 'number' ? n : null)), sizes, mts });
+  /* PDFはScriptableで作る（前に書き出したものが残っていても、それは使わない）。「PDFを書き出して渡す」のときだけ、書き出したものを渡す */
   for (const o of ops) if (o.op === 'merge') {
-    if (have.has(sigOf(o))) out.push({ op: 'add', name: have.get(sigOf(o)), path: o.path, from: o.from });
+    if (o.kind === 'pdf' && !isBuild(o)) out.push({ op: 'add', name: stagedName(o), path: o.path, from: o.from, make: make(o.from, o.dels, o.ns, o.sizes, o.mts) });
+    else if (have.has(sigOf(o))) out.push({ op: 'add', name: have.get(sigOf(o)), path: o.path, from: o.from });
     else if (o.del) o.from.forEach((p) => keepSrc.add(p));
   }
-  for (const o of ops) if ((o.op === 'cut' || o.op === 'pages') && have.has(sigOf(o))) {
-    if (o.as) out.push({ op: 'add', name: have.get(sigOf(o)), path: o.as, from: [o.path] });   // 別名で保存：新しいファイルとして置く（元はそのまま）
-    else out.push({ op: 'put', name: have.get(sigOf(o)), path: o.path, ...seen(o) });
+  for (const o of ops) if (o.op === 'cut' || o.op === 'pages') {
+    if (o.op === 'pages' && !isBuild(o)) {
+      const mk = make([o.path], [o.del], [o.n], [o.size], [o.mt]);
+      if (o.as) out.push({ op: 'add', name: stagedName(o), path: o.as, from: [o.path], make: mk });
+      else out.push({ op: 'put', name: stagedName(o), path: o.path, ...seen(o), make: mk });
+    } else if (have.has(sigOf(o))) {
+      if (o.as) out.push({ op: 'add', name: have.get(sigOf(o)), path: o.as, from: [o.path] });   // 別名で保存：新しいファイルとして置く（元はそのまま）
+      else out.push({ op: 'put', name: have.get(sigOf(o)), path: o.path, ...seen(o) });
+    }
   }
   for (const o of ops) if (o.op === 'mv') out.push({ op: 'mv', path: o.path, to: o.to, name: o.name, ...seen(o) });
   for (const o of ops) if (o.op === 'del' && !keepSrc.has(o.path)) out.push({ op: 'del', path: o.path, ...seen(o) });
@@ -3256,7 +3300,8 @@ function opsData(have, id) {
   const dirs = ops.filter((o) => o.op === 'mvdir' || o.op === 'deldir').map((o) => o.path);
   const d = { app: 'douga-cutter', v: 4, id: id || newHandId(), root: rootName, fp: folderPrint(new Set(ops.map((o) => o.path)), dirs), ops,
     tmp: tmpLoad().map((x) => x.name).filter((n) => !puts.has(n)).slice(-200) };
-  if (dirs.length) { d.v = 6; d.ops6 = ops; d.ops = [{ op: 'need6' }]; }   // フォルダの予定はスクリプト第6版から。古いスクリプトは読めずに、何もせず止まる
+  if (ops.some((o) => o.make)) { d.v = 9; d.ops9 = ops; d.ops6 = [{ op: 'need9' }]; d.ops = [{ op: 'need6' }]; }   // PDFを作る予定は第9版から。古いスクリプトは読めずに、何もせず止まる
+  else if (dirs.length) { d.v = 6; d.ops6 = ops; d.ops = [{ op: 'need6' }]; }   // フォルダの予定はスクリプト第6版から。古いスクリプトは読めずに、何もせず止まる
   if (!have && exported && exported.manifest) d.manifest = exported.manifest;   // 「ファイルに保存」された内容のファイルも片付けてもらう
   return JSON.stringify(d);
 }
