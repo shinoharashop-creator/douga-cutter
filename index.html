@@ -1594,7 +1594,23 @@ async function quickPages(f) {
   const N = 65536, dec = new TextDecoder('latin1');
   const head = dec.decode(await f.slice(0, Math.min(N, f.size)).arrayBuffer());
   const tail = f.size > N ? dec.decode(await f.slice(Math.max(N, f.size - N)).arrayBuffer()) : '';
-  const t = head + '\n' + tail;
+  return pagesInText(head + '\n' + tail);
+}
+const bytesPages = (u) => {   // 同じことを、読み込んだPDF（Uint8Array）で
+  const N = 65536, dec = new TextDecoder('latin1');
+  return pagesInText(dec.decode(u.subarray(0, Math.min(N, u.length))) + '\n' + (u.length > N ? dec.decode(u.subarray(Math.max(N, u.length - N))) : ''));
+};
+/* pdf.js が作ったPDFのページ数：頭にカタログとページの束がある（写しを作って開き直さずに確かめる。読めなければ 0） */
+const outPages = (u) => {
+  const t = new TextDecoder('latin1').decode(u.subarray(0, Math.min(u.length, 65536)));
+  const c = /\/Type\s*\/Catalog\b[^]{0,300}?\/Pages\s+(\d+)\s+(\d+)\s+R/.exec(t);
+  if (!c) return 0;
+  const m = new RegExp('(?:^|[^0-9])' + c[1] + '\\s+' + c[2] + '\\s+obj\\b').exec(t);
+  const p = m && t.slice(m.index, m.index + 600);
+  const n = p && /\/Type\s*\/Pages\b/.test(p) && /\/Count\s+(\d+)/.exec(p);
+  return n ? +n[1] : 0;
+};
+function pagesInText(t) {
   const at = Math.max(t.lastIndexOf('trailer'), t.lastIndexOf('/XRef'));
   if (at < 0) return 0;
   const tr = t.slice(at, at + 2000);
@@ -1930,8 +1946,9 @@ function exportedOK() {   // まとめて書き出した中身が、いまの予
 }
 const plainOps = () => opsList().map(({ f, files, m, ...o }) => o);
 /* 書き出してから渡すもの：動画のトリミング・結合。PDFの編集は、ふつうはScriptableが元のPDFから作る（ファイルを渡さないので、大きくても落ちない）。
-   Scriptableで作れなかったとき（「PDFを書き出して渡す」）と、とても大きいPDFは、ここで書き出して渡す */
-const PDF_SCRIPT_MAX = 300e6;
+   Scriptableで作れなかったとき（「PDFを書き出して渡す」）と、大きいPDF（100MBより大きい）は、ここで書き出して渡す。
+   Scriptableのウェブビューへファイルを渡すと、ファイルの数倍のメモリを使い、大きいと止まるため（ここで書き出すなら、ファイルをそのまま読める） */
+const PDF_SCRIPT_MAX = 100e6;
 const PDF_FILE_ALWAYS = /[?&]pdfvia=file(&|$)/.test(location.search);   // 確認用：PDFの編集も、いつも書き出して渡す
 const isPdfEdit = (o) => o.op === 'pages' || (o.op === 'merge' && o.kind === 'pdf');
 const isBuild = (o) => o.op === 'cut' || (o.op === 'merge' && o.kind === 'video') || (isPdfEdit(o) && (pdfViaFile || PDF_FILE_ALWAYS || (o.size || 0) > PDF_SCRIPT_MAX));
@@ -2065,10 +2082,11 @@ const WHY = {
   pdflib: ['ScriptableでPDFを作る部品（pdf.js）を用意できませんでした（はじめての1回はインターネットが要ります）', '通信できるところで「Scriptableで続ける」を押してください。続くときは「PDFを書き出して渡す」を押してください'],
   pdfread: ['このPDFは開けません（パスワード付きか、壊れています）', 'この予定を取り消してください'],
   pdfedit: ['ScriptableでPDFを作れませんでした', '下の「PDFを書き出して渡す」を押してください（このアプリで書き出して、ファイルAppを通して渡します）'],
-  pdfcrash: ['PDFを作る途中で、Scriptableが止まりました（PDFが大きすぎるかもしれません）', '下の「PDFを書き出して渡す」を押してください（このアプリで書き出して、ファイルAppを通して渡します）'],
+  pdfcrash: ['PDFが大きすぎて、Scriptableの中で作りきれませんでした（メモリが足りなかったようです）', '下の「PDFを書き出して渡す」を押してください（このアプリで書き出して、ファイルAppを通して渡します）。それでもできないときは、このPDFはiPhoneで編集するには大きすぎます'],
   keep: ['結合・別名で保存ができなかったので、元のファイルは消していません', '結合・別名で保存の理由を見てください'],
+  pdfbig: ['PDFが大きすぎるので、Scriptableでは作りませんでした（メモリが足りなくなるため）', '下の「PDFを書き出して渡す」を押してください（このアプリで書き出して、ファイルAppを通して渡します）'],
 };
-const PDF_FALLBACK = new Set(['pdfedit', 'pdfcrash', 'pdflib']);   // 「PDFを書き出して渡す」を出す理由
+const PDF_FALLBACK = new Set(['pdfedit', 'pdfcrash', 'pdflib', 'pdfbig']);   // 「PDFを書き出して渡す」を出す理由
 const opKey = (op, path) => (op === 'cut' || op === 'pages' || op === 'put' ? 'put' : op === 'merge' || op === 'add' ? 'add' : op) + '|' + path;
 const skey = (o) => ((o.op === 'cut' || o.op === 'pages') && o.as ? 'add|' + o.as : opKey(o.op, o.path));
 const hhmm = (at) => { const d = new Date(at); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -2918,7 +2936,7 @@ function openPendSheet() {
   }
   const help = document.createElement('div');
   help.className = 'ohelp';
-  help.innerHTML = '「実行」でScriptableの「<b></b>」が開き、まとめて実行します（PDFの編集も、Scriptableが元のPDFから作ります。削除・移動・名前変更があるときだけ、Scriptableで1回確かめます）。動画のトリミング・結合があるときは、先に書き出して「保存」→「ファイルに保存」でこのフォルダに保存し、「Scriptableで実行」。削除・置き換え・移動の前の状態には7日間、Scriptableで「<b></b>」を開いて「元に戻す」で戻せます。「片付け」は、前の書き出しで残った一時ファイルです。';
+  help.innerHTML = '「実行」でScriptableの「<b></b>」が開き、まとめて実行します（PDFの編集も、Scriptableが元のPDFから作ります。削除・移動・名前変更があるときだけ、Scriptableで1回確かめます）。動画のトリミング・結合と、100MBより大きいPDFの編集があるときは、先に書き出して「保存」→「ファイルに保存」でこのフォルダに保存し、「Scriptableで実行」。削除・置き換え・移動の前の状態には7日間、Scriptableで「<b></b>」を開いて「元に戻す」で戻せます。「片付け」は、前の書き出しで残った一時ファイルです。';
   const bs = help.querySelectorAll('b');
   bs[0].textContent = bs[1].textContent = ORG_SCRIPT;
   box.appendChild(help);
@@ -2974,7 +2992,7 @@ function openHelpSheet() {
     'できなかったものがあれば「整理」に理由とすることが出る'], S);
   const note = document.createElement('p');
   note.className = 'ha';
-  note.textContent = '動画のトリミング・結合があるときは、2の前に書き出しになります：できたら「保存」→ 共有シートで「ファイルに保存」→ このアプリで開いているフォルダに保存 →「Scriptableで実行」。はじめてPDFを編集するときは、Scriptableが pdf.js（約1.9MB）をダウンロードします（通信が要ります）。';
+  note.textContent = '動画のトリミング・結合と、100MBより大きいPDFの編集があるときは、2の前に書き出しになります：できたら「保存」→ 共有シートで「ファイルに保存」→ このアプリで開いているフォルダに保存 →「Scriptableで実行」。はじめてPDFを編集するときは、Scriptableが pdf.js（約1.9MB）をダウンロードします（通信が要ります）。';
   flow.appendChild(note);
   const can = sec('できること（動画・PDF・フォルダ）');
   ul(can, ['作成：フォルダ（整理の「フォルダ」）／結合（整理で動画どうし・PDFどうしを選んで「結合」）／別名で保存（編集画面。元はそのまま、同じフォルダに新しいファイル）',
@@ -2998,9 +3016,9 @@ function openHelpSheet() {
     ['開き直すと「書き出したファイルがScriptableに届いていません」',
       '動画の書き出しを、このアプリで開いているフォルダ（その中のどこでも）に「ファイルに保存」したか確かめてください。していなければ「整理」→「もう一度渡す」→「保存」→「ファイルに保存」→ そのフォルダに保存 →「Scriptableで続ける」。（共有シートの「Run Script」で渡すと、大きいファイルは届かないことがあります）'],
     ['PDFの編集で「PDFを作る部品（pdf.js）を用意できませんでした」', 'はじめての1回は、Scriptableが pdf.js（約1.9MB）をダウンロードします。通信できるところで「整理」→「Scriptableで続ける」。'],
-    ['PDFの編集で「作れませんでした」「途中でScriptableが止まりました」', '「整理」→「PDFを書き出して渡す」で、このアプリで書き出して、ファイルAppを通して渡せます（とても大きいPDFは、はじめからこの方法になります）。'],
+    ['PDFの編集で「作れませんでした」「大きすぎて、作りきれませんでした」', '「整理」→「PDFを書き出して渡す」で、このアプリで書き出して、ファイルAppを通して渡せます（とても大きいPDFは、はじめからこの方法になります）。それでもできないときは、そのPDFはiPhoneで編集するには大きすぎます（数百MBのPDFなど）。予定を取り消して、パソコンで編集してください。'],
     ['Scriptableで「受け取っていません」／開き直すと「Scriptableの結果がありません」', '「Scriptableで実行」を押していないか、途中で閉じたためです。「整理」→「Scriptableで続ける」。それでも「受け取っていません」なら「もう一度渡す」。'],
-    ['開き直すと毎回「結果が一度も書かれていません」', 'Scriptableのスクリプトが古いです。新しい「' + S + '」（第9版）に入れ替えてください。'],
+    ['開き直すと毎回「結果が一度も書かれていません」', 'Scriptableのスクリプトが古いです。新しい「' + S + '」（第10版）に入れ替えてください。'],
     ['Scriptableで「実行できる予定がありません（読めない予定が 1件）」', 'Scriptableのスクリプトが古いためです。PDFの編集は第9版から、フォルダの移動・名前変更・削除は第6版から。新しい「' + S + '」に入れ替えて、「整理」→「Scriptableで続ける」。'],
     ['整理でフォルダを押したら、開かずに選ばれた', '整理の画面では、フォルダもファイルと同じく押すと選びます。中を開くときは、右の「›」を押してください。'],
     ['動画を結合できない', '映像の形式・大きさ（解像度）・向きと、音声の形式（サンプリング周波数・チャンネル数）がそろっているMP4・MOVだけ結合できます（画質を落とさないよう、再エンコードしないため）。結合の画面に、どれとどれが違うかが出ます。'],
@@ -3049,6 +3067,15 @@ async function cutBlob(f, ranges) {
   if (!m || !m.ok) throw new Error('MP4・MOV以外は、1本ずつ書き出してください');
   return MP4Cut.cut(f, m, ranges).blob;
 }
+/* できたPDFのページ数を確かめる：頭から読む（大きいPDFでもメモリが足りるように、写しは作らない）。読めないときだけ、小さければ開いて数える */
+async function checkOut(lib, out, want) {
+  let n = outPages(out);
+  if (!n && out.length <= 100e6) {
+    const check = lib.getDocument({ data: out.slice(), ...pv.docOpts(lib) });
+    try { n = (await check.promise).numPages; } finally { check.destroy(); }
+  }
+  if (n !== want) throw new Error(n ? 'ページ数が合いません（' + n + ' / ' + want + '）' : 'できたPDFのページ数を確かめられません');
+}
 async function pdfWithout(f, del) {
   if (!pv) throw new Error('PDFの部品がありません');
   const lib = await pv.lib();
@@ -3058,10 +3085,7 @@ async function pdfWithout(f, del) {
     const ranges = [];
     for (const o of [...del].sort((a, b) => a - b)) { const l = ranges[ranges.length - 1]; if (l && l[1] === o - 1) l[1] = o; else ranges.push([o, o]); }
     const out = await doc.extractPages([{ document: null, excludePages: ranges }]);
-    const check = lib.getDocument({ data: out.slice(), ...pv.docOpts(lib) });
-    let n = -1;
-    try { n = (await check.promise).numPages; } finally { check.destroy(); }
-    if (n !== doc.numPages - del.length) throw new Error('ページ数が合いません');
+    await checkOut(lib, out, doc.numPages - del.length);
     return new Blob([out], { type: 'application/pdf' });
   } catch (e) {
     if (e && e.name === 'PasswordException') throw new Error('パスワード付きは、開いて1つずつ保存してください');
@@ -3079,16 +3103,21 @@ async function mergePdfs(files, dels) {
   };
   const datas = [];
   for (const f of files) datas.push(new Uint8Array(await f.arrayBuffer()));
-  let want = 0;   // できあがりのページ数（確かめる）
-  for (let i = 0; i < datas.length; i++) {
-    const t = lib.getDocument({ data: datas[i].slice(), ...pv.docOpts(lib) });
-    try { want += (await t.promise).numPages - ((dels && dels[i]) || []).length; }
-    catch (e) { throw new Error(e && e.name === 'PasswordException' ? '「' + files[i].name + '」はパスワード付きなので結合できません' : '「' + files[i].name + '」が読めません'); }
-    finally { t.destroy(); }
+  let want = 0;   // できあがりのページ数（確かめる）。1つ目は開いたもので、2つ目からは軽く読む（読めなければ写しを開いて数える）
+  const bad = (i, e) => new Error(e && e.name === 'PasswordException' ? '「' + files[i].name + '」はパスワード付きなので結合できません' : '「' + files[i].name + '」が読めません');
+  for (let i = 1; i < datas.length; i++) {
+    let n = bytesPages(datas[i]);
+    if (!n) {
+      const t = lib.getDocument({ data: datas[i].slice(), ...pv.docOpts(lib) });
+      try { n = (await t.promise).numPages; } catch (e) { throw bad(i, e); } finally { t.destroy(); }
+    }
+    want += n - ((dels && dels[i]) || []).length;
   }
   const task = lib.getDocument({ data: datas[0], ...pv.docOpts(lib) });
   try {
-    const doc = await task.promise;
+    let doc;
+    try { doc = await task.promise; } catch (e) { throw bad(0, e); }
+    want += doc.numPages - ((dels && dels[0]) || []).length;
     const info = datas.map((d, i) => {
       const x = { document: i ? d : null };
       const r = ranges(dels && dels[i]);
@@ -3096,10 +3125,7 @@ async function mergePdfs(files, dels) {
       return x;
     });
     const out = await doc.extractPages(info);
-    const check = lib.getDocument({ data: out.slice(), ...pv.docOpts(lib) });
-    let n = -1;
-    try { n = (await check.promise).numPages; } finally { check.destroy(); }
-    if (n !== want) throw new Error('ページ数が合いません（' + n + ' / ' + want + '）');
+    await checkOut(lib, out, want);
     return new Blob([out], { type: 'application/pdf' });
   } finally { task.destroy(); }
 }
