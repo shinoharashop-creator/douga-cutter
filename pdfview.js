@@ -974,7 +974,7 @@ saveAsBtn.addEventListener('click', saveAs);
 function syncSaveLabel() {
   const ok = laterOK(), as = ok && laterAs();
   saveBtn.textContent = ok ? '上書き保存' : '保存';
-  nameBtn.hidden = !nameOf();
+  nameBtn.hidden = !HOST.name;
   saveAsBtn.hidden = !ok;
   saveBtn.classList.toggle('alt', !!as);   // いまの予定の方を目立たせる
   saveAsBtn.classList.toggle('pri', !!as);
@@ -1173,7 +1173,7 @@ document.addEventListener('keydown', e => {   // キーボードでは ← → �
 const NM_PX = 1600;   // 表紙を描く大きさ（長い辺）。囲んだところはここから切り出して読む
 const nameOf = () => (HOST.name && S.pdf && S.file && laterOK() ? HOST.name.get(S.file) : null);
 const nameBtn = document.createElement('button');
-nameBtn.className = 'tb'; nameBtn.id = 'nameBtn'; nameBtn.textContent = '名前'; nameBtn.hidden = true;
+nameBtn.className = 'tb'; nameBtn.id = 'nameBtn'; nameBtn.textContent = '名前'; nameBtn.hidden = !HOST.name;
 editTgl.before(nameBtn);
 {
   const st = document.createElement('style');
@@ -1492,7 +1492,7 @@ async function nmShow(pos) {
 }
 function nmOpen() {
   const r = nameOf();
-  if (!r) return;
+  if (!r) { toast('名前を変えられるのは、「フォルダを開く」で開いたPDFです（名前は整理の「実行」でScriptableが変えるため）。このPDFのあるフォルダを開いてから、もう一度', null, null, 6000); return; }
   if (r.why) { toast(r.why, null, null, 3500); return; }
   thinClose(true);
   const m = /\.[^./]+$/.exec(r.name);
@@ -1613,3 +1613,4 @@ return {
 };
 }
 };
+window.PdfView.VERSION = 42;   // index.html の APP_VERSION と同じ
