@@ -243,6 +243,8 @@ function updateCounts() {
   fname.textContent = S.pdf ? S.name : 'PDFページ削除';
   const nn = S.pdf && S.file && HOST.name && HOST.later && HOST.later.can() ? HOST.name.get(S.file) : null;   // 名前を変える予定なら、その名前も
   if (nn && nn.name.normalize('NFC') !== String(S.name).normalize('NFC')) pcount.textContent += `・名前変更予定「${nn.name}」`;
+  const dd = S.pdf && S.file && HOST.del && HOST.later && HOST.later.can() ? HOST.del.get(S.file) : null;
+  if (dd && dd.on) pcount.textContent += '・削除予定';
   saveBtn.disabled = !S.pdf || n === S.n;
   { const sab = $('#saveAsBtn'); if (sab) sab.disabled = saveBtn.disabled; }
   undoBtn.disabled = !S.hist.length;
@@ -857,6 +859,7 @@ function setView(on) {
 }
 editTgl.addEventListener('click', () => {
   if (!S.pdf) return;
+  if (S.view && delOf() && delOf().on) { toast('削除する予定のPDFです。編集するときは、先に上の「削除をやめる」', null, null, 4000); return; }
   if (!S.view && laterOK() && (S.dirty || S.laterMode)) { saveLater(undefined); return; }   // フォルダの中では「完了」で、いまの予定（上書き保存か別名で保存）に入れて閉じる
   setView(!S.view);
 });
@@ -975,6 +978,7 @@ function syncSaveLabel() {
   const ok = laterOK(), as = ok && laterAs();
   saveBtn.textContent = ok ? '上書き保存' : '保存';
   nameBtn.hidden = !HOST.name;
+  fdelSync();
   saveAsBtn.hidden = !ok;
   saveBtn.classList.toggle('alt', !!as);   // いまの予定の方を目立たせる
   saveAsBtn.classList.toggle('pri', !!as);
@@ -1175,6 +1179,36 @@ const nameOf = () => (HOST.name && S.pdf && S.file && laterOK() ? HOST.name.get(
 const nameBtn = document.createElement('button');
 nameBtn.className = 'tb'; nameBtn.id = 'nameBtn'; nameBtn.textContent = '名前'; nameBtn.hidden = !HOST.name;
 editTgl.before(nameBtn);
+/* ---------- ファイルの削除（見るときの上の「削除」。フォルダから開いたPDF） ----------
+   削除する予定に入れて、次のPDFへ（なければ前のPDF、どちらもなければそのまま）。「取り消す」で戻せる（ほかの予定も元どおり）。
+   本当に消すのは整理の「実行」（Scriptable。そこで1回確かめる）。削除予定のPDFを開くと「削除をやめる」になる */
+const fdelBtn = document.createElement('button');
+fdelBtn.className = 'tb'; fdelBtn.id = 'fdelBtn'; fdelBtn.textContent = '削除'; fdelBtn.hidden = !HOST.del;
+editTgl.before(fdelBtn);
+{
+  const st = document.createElement('style');
+  st.textContent = '#fdelBtn{color:var(--red)}#fdelBtn[hidden],#app:not(.view) #fdelBtn{display:none}#app.empty #fdelBtn{visibility:hidden}';
+  R.appendChild(st);
+}
+function delOf() { return HOST.del && S.pdf && S.file && laterOK() ? HOST.del.get(S.file) : null; }
+function fdelSync() { const r = delOf(); fdelBtn.textContent = r && r.on && !r.why ? '削除をやめる' : '削除'; }
+fdelBtn.addEventListener('click', async () => {
+  if (!S.pdf || !dlg.hidden) return;
+  const r = delOf();
+  if (!r) { toast('削除できるのは、「フォルダを開く」で開いたPDFです（ファイルは整理の「実行」でScriptableが消すため）。このPDFのあるフォルダを開いてから、もう一度', null, null, 6000); return; }
+  if (r.why) { toast(r.why, null, null, 4500); return; }
+  const f = S.file, name = S.name;
+  if (r.on) { HOST.del.set(f, false); updateCounts(); fdelSync(); toast(`「${name}」の削除をやめました`, null, null, 3000); return; }
+  S.laterMode = false; setDirty(false);   // このPDFのページの削除は、もう要らない（閉じるときに予定へ入れ直さない）
+  const undo = HOST.del.set(f, true), nx = sibling(1), pv = nx ? null : sibling(-1);
+  if (nx || pv) await goTo(nx || pv, nx ? 1 : -1);
+  else { updateCounts(); fdelSync(); }
+  toast(`「${name}」を削除する予定にしました（整理の「実行」で消えます）`, '取り消す', () => {
+    if (undo) undo();
+    if (S.file !== f && (nx || pv)) goTo(f, nx ? -1 : 1);
+    else { updateCounts(); fdelSync(); }
+  }, 7000);
+});
 {
   const st = document.createElement('style');
   st.textContent = `
@@ -1613,4 +1647,4 @@ return {
 };
 }
 };
-window.PdfView.VERSION = 42;   // index.html の APP_VERSION と同じ
+window.PdfView.VERSION = '2026.12.25 12:59';   // index.html の APP_VERSION と同じ（tools/stamp.py で入れる）

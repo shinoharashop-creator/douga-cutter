@@ -79,7 +79,7 @@ svg{display:block}
   <label class="btn" for="fileIn" role="button" tabindex="0"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M7.5 5v14M16.5 5v14M3.5 9.5h4M3.5 14.5h4M16.5 9.5h4M16.5 14.5h4"/></svg>ファイルを選ぶ</label>
   <p class="notice" id="notice" hidden></p>
   <button class="linkb" id="helpBtn" type="button">困ったとき・使い方</button>
-  <p class="ver" id="appVer">第42版</p>
+  <p class="ver" id="appVer">2026.12.25 12:59版</p>
 </section>
 
 <style>
@@ -232,7 +232,13 @@ body.hasbar .items{padding-bottom:96px}
 .panel footer{display:flex;flex-wrap:wrap;gap:8px;padding:8px 12px 12px;border-top:1px solid var(--line)}
 .panel footer:empty{display:none}
 .panel footer .btn{flex:1 1 auto;white-space:nowrap}
-.newf{display:flex;gap:8px;margin:4px 0 8px}
+.newf{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
+.nfc{flex:1 0 100%;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin-top:-2px;padding-bottom:2px}
+.nfc::-webkit-scrollbar{display:none}
+.nfc button{flex:none;display:inline-flex;align-items:center;gap:6px;max-width:78vw;height:34px;padding:0 12px;border:1px solid var(--line);border-radius:17px;background:var(--card2);color:var(--ink);font-size:14px;cursor:pointer}
+.nfc button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nfc button small{flex:none;color:var(--mute);font-size:11px;font-variant-numeric:tabular-nums}
+.nfc button:active{background:var(--line)}
 .newf input{flex:1;min-width:0;height:42px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#000;color:var(--ink);font:inherit}
 .fttop{position:relative;margin:2px 0 8px}
 .ftroot{display:flex;align-items:center;gap:8px;width:100%;min-height:46px;padding:0 52px 0 12px;border:0;border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-size:15px;font-weight:600;text-align:left;cursor:pointer}
@@ -511,7 +517,7 @@ body:not(.editing) .edit{display:none}
 <script src="mp4cut.js"></script>
 <script src="pdfview.js"></script>
 <script>
-const APP_VERSION = 42;   // 版。最初の画面の「第42版」、pdfview.js の PdfView.VERSION と同じにする（PWAの作成で確かめる）
+const APP_VERSION = '2026.12.25 12:59';   // 版＝作った日時（日本時間）。最初の画面の「…版」、pdfview.js の PdfView.VERSION と同じ（tools/stamp.py で入れ、PWAの作成で確かめる）
 {
 const $ = (id) => document.getElementById(id);
 const body = document.body, v = $('v'), stage = $('stage'), strip = $('strip'), thumbs = $('thumbs');
@@ -2396,6 +2402,132 @@ const sheetBtn = (label, cls, fn) => {
   return b;
 };
 const okName = (v) => !!v && v !== '.' && v !== '..' && !v.startsWith('.') && !/[\/\\:]/.test(v);
+/* 移動で作る新しいフォルダの名前の候補：選んだもの全部に共通する続きの文字列を全部、次に、ちょうど n−1 個に共通するものを全部、
+   その次は n−2 個 … 2個まで（同じ数なら長い順。前に出した候補の一部は出さない。50まで）。くらべるのは名前（ファイルは拡張子なし）。
+   外側のかっこ類（全体をかこむもの）、途中で切れたかっこ・番号・英単語、名前ごとに違う番号の前後の「第」「巻」など、端の区切りは取り除く */
+const BR_O = '([{<（［｛＜「『【〔〈《〖〘‹«“‘', BR_C = ')]}>）］｝＞」』】〕〉》〗〙›»”’';
+const FC_SEP = /[\s_\-–—.,、。・:;|\/\\~〜～+=*&#@"'`^＿－，．：；｜＼＋＝＊＆＃＠]/;
+const FC_WORD = /[A-Za-z0-9０-９Ａ-Ｚａ-ｚ]/;
+const FC_MARK = /(第|vol\.?|v\.?|no\.?|№|#|＃|part\.?|ep\.?|その)\s*$/i;   // 番号の前に付く言葉（番号を取ったら、これも）
+const FC_CNT = /^(話|巻|号|章|部|回|集|冊|編|篇|弾|期|節|幕|夜|日|月|年)/;   // 番号のあとに付く言葉（前の番号が名前ごとに違うなら、これも）
+const FC_DIGIT = /[0-9０-９]/;
+/* 共通の文字列 t を、フォルダの名前らしく整える。occ：t が出てくる名前と位置（端の文字が途中で切れているかを見る） */
+function cleanFolderName(t, occ) {
+  let a = 0, b = t.length;
+  const next = () => (b < t.length ? [t[b]] : occ.map((o) => o.s.charAt(o.at + t.length)));
+  const prev = () => (a > 0 ? [t[a - 1]] : occ.map((o) => (o.at > 0 ? o.s.charAt(o.at - 1) : '')));
+  for (let round = 0; round < 12; round++) {
+    const a0 = a, b0 = b;
+    while (a < b && FC_SEP.test(t[a])) a++;   // 端の空白・区切り
+    while (b > a && FC_SEP.test(t[b - 1])) b--;
+    if (b > a && FC_WORD.test(t[b - 1]) && next().some((c) => FC_WORD.test(c))) {   // 終わりが、番号・英単語の途中で切れている
+      while (b > a && FC_WORD.test(t[b - 1])) b--;
+      const m = FC_MARK.exec(t.slice(a, b));
+      if (m) b -= m[0].length;
+    } else if (b > a && next().some((c) => FC_DIGIT.test(c))) {   // 終わりが「第」など、名前ごとに違う番号の前
+      const m = FC_MARK.exec(t.slice(a, b));
+      if (m) b -= m[0].length;
+    }
+    if (b > a && FC_WORD.test(t[a]) && prev().some((c) => FC_WORD.test(c))) { while (a < b && FC_WORD.test(t[a])) a++; }   // 始めが途中で切れている
+    else if (b > a && prev().some((c) => FC_DIGIT.test(c))) { const m = FC_CNT.exec(t.slice(a, b)); if (m) a += m[0].length; }   // 始めが「話」など、違う番号のあと
+    const st = [];   // 対になっていないかっこ：閉じだけなら、そこまで（切れたかっこの中身ごと）、開きだけなら、そこからあとを取る
+    let cut = -1;
+    for (let i = a; i < b; i++) {
+      const o = BR_O.indexOf(t[i]), c = BR_C.indexOf(t[i]);
+      if (o >= 0) st.push({ k: o, i });
+      else if (c >= 0) { if (st.length && st[st.length - 1].k === c) st.pop(); else { cut = i; st.length = 0; } }
+    }
+    if (cut >= 0) a = cut + 1;
+    if (st.length) b = Math.max(a, st[0].i);
+    if (b - a >= 2) {   // 外側のかっこ（全体をかこむもの）は外す
+      const o = BR_O.indexOf(t[a]);
+      if (o >= 0 && BR_C.indexOf(t[b - 1]) === o) {
+        let d = 0, end = -1;
+        for (let i = a; i < b; i++) { if (BR_O.indexOf(t[i]) === o) d++; else if (BR_C.indexOf(t[i]) === o && --d === 0) { end = i; break; } }
+        if (end === b - 1) { a++; b--; }
+      }
+    }
+    if (a === a0 && b === b0) break;
+  }
+  const r = t.slice(a, b).replace(/^[\uDC00-\uDFFF]+|[\uD800-\uDBFF]+$/g, '').trim();   // 絵文字の途中で切れていたら、そのかけらも
+  const core = [...r].filter((ch) => !FC_SEP.test(ch) && BR_O.indexOf(ch) < 0 && BR_C.indexOf(ch) < 0).join('');   // 文字だけ（区切り・かっこを除く）
+  if (core.length < 2 || r.startsWith('.')) return '';
+  if (/^[0-9０-９]+$/.test(core)) return /^(19|20)\d\d$/.test(r) || (core.length >= 4 && /\d[-.\/]\d/.test(r)) ? r : '';   // 数字だけなら、年（2023）や年月（2023-05）のときだけ
+  if (/^[A-Za-z0-9]+$/.test(core) && core.length < 3) return '';   // 英数字だけなら3文字から
+  return r;
+}
+/* names：選んだものの名前（ファイルは拡張子なし）。返すのは [{ t：候補, k：いくつの名前に入っているか, n：選んだ数 }]
+   共通する文字列を全部：全部の名前に共通するもの → ちょうど n−1 個に共通するもの → n−2 個 … 2個（同じ数なら長い順）。
+   それより長い同じ数の並びの一部（「進撃の巨人」に対する「撃の巨」など）と、前に出した候補の一部は出さない */
+function folderCands(names, max = 50) {
+  const S = names.map((x) => String(x || '').normalize('NFC')).filter(Boolean), N = S.length;
+  if (!N) return [];
+  if (N === 1) { const t = cleanFolderName(S[0], [{ s: S[0], at: 0 }]); return t ? [{ t, k: 1, n: 1 }] : []; }
+  const M1 = 67108859, M2 = 67108837, B1 = 911, B2 = 3571, SH = 67108864, LMAX = 80;
+  const maxLen = Math.min(LMAX, Math.max(...S.map((s) => s.length)));
+  const P1 = [1], P2 = [1];
+  for (let i = 1; i <= maxLen + 1; i++) { P1[i] = (P1[i - 1] * B1) % M1; P2[i] = (P2[i - 1] * B2) % M2; }
+  const H = S.map((s) => {   // 前からの並びのハッシュ（2つ）
+    const x = new Float64Array(s.length + 1), y = new Float64Array(s.length + 1);
+    for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); x[i + 1] = (x[i] * B1 + c) % M1; y[i + 1] = (y[i] * B2 + c) % M2; }
+    return [x, y];
+  });
+  const at = (i, p, m) => {   // 名前 i の p 文字目からの m 文字のハッシュ
+    const [x, y] = H[i];
+    return (((x[p + m] - (x[p] * P1[m]) % M1) % M1 + M1) % M1) * SH + (((y[p + m] - (y[p] * P2[m]) % M2) % M2 + M2) % M2);
+  };
+  const lv = [];   // lv[m]：長さ m の並びのうち、2つ以上の名前に入っているもの（ハッシュ → いくつの名前に入っているか・はじめの場所）
+  for (let m = 2; m <= maxLen; m++) {
+    const seen = new Map();
+    let top = 0;
+    for (let i = 0; i < N; i++) {
+      const s = S[i];
+      for (let p = 0; p + m <= s.length; p++) {
+        const key = at(i, p, m);
+        let e = seen.get(key);
+        if (!e) seen.set(key, (e = { cnt: 0, last: -1, i, p }));
+        if (e.last !== i) { e.last = i; if (++e.cnt > top) top = e.cnt; }
+      }
+    }
+    if (top < 2) break;
+    for (const [key, e] of seen) if (e.cnt < 2) seen.delete(key);
+    lv[m] = seen;
+  }
+  const list = [];   // それ以上のばせない並び：1文字長くした並びが、同じ数の名前に入っていないもの
+  for (let m = lv.length - 1; m >= 2; m--) {
+    const longer = lv[m + 1];
+    if (longer) for (const e of longer.values()) for (const q of [e.p, e.p + 1]) { const u = lv[m].get(at(e.i, q, m)); if (u && u.cnt === e.cnt) u.sub = true; }
+    for (const e of lv[m].values()) if (!e.sub) list.push({ e, m });
+  }
+  list.sort((u, v) => v.e.cnt - u.e.cnt || v.m - u.m || u.e.i - v.e.i || u.e.p - v.e.p);
+  const out = [];
+  for (const { e, m } of list) {
+    if (out.length >= max) break;
+    const t = S[e.i].slice(e.p, e.p + m);
+    const c = cleanFolderName(t, S.map((s) => ({ s, at: s.indexOf(t) })).filter((o) => o.at >= 0));
+    if (!c || out.some((o) => o.t.includes(c))) continue;   // 前に出した候補の一部はいらない
+    out.push({ t: c, k: S.filter((s) => s.includes(c)).length, n: N });
+  }
+  return out;
+}
+let moveCands = [];   // いま開いている移動のシートの候補
+function candRow(inp, cands) {   // 候補のボタンの列（横にスクロール）。押すと名前の欄に入る（直してから「作って移動」）
+  const row = document.createElement('div');
+  row.className = 'nfc';
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-label', '新しいフォルダの名前の候補（選んだものに共通する文字）');
+  for (const c of cands) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.innerHTML = '<span></span>' + (c.n > 1 ? '<small></small>' : '');
+    b.firstChild.textContent = c.t;
+    if (c.n > 1) b.lastChild.textContent = c.k + '/' + c.n;
+    b.setAttribute('aria-label', c.t + (c.n > 1 ? '（' + c.n + '件のうち' + c.k + '件に共通）' : ''));
+    b.addEventListener('click', () => { inp.value = c.t; inp.focus(); try { inp.setSelectionRange(c.t.length, c.t.length); } catch {} });
+    row.appendChild(b);
+  }
+  return row;
+}
 /* 移動先：フォルダの木をタイルで出す。いちばん上のフォルダは見出しの行。その中のフォルダは、絵1枚のタイル（A判・B判の縦横比）を
    4列に並べ、中にフォルダがあるものは、そのすぐあとで行を変え、「〇〇 の中」として一段下げて並べる（左の線が、どこの中かを表す）。
    動かすファイルと名前が部分的に合うフォルダは枠を付け、いちばん合うもの（合うファイルの数、次に合った文字の数）は太い枠にして、最初からそこが見えるようにする */
@@ -2414,6 +2546,15 @@ function openMoveSheet() {
   };
   $('nfGo').addEventListener('click', go);
   $('nfName').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  moveCands = [];
+  const candNames = [...sel].map((f) => baseOf(relOf(f)).replace(/\.[^.]+$/, '')).concat([...seld].map((V) => baseOf(mapPath(V))));
+  setTimeout(() => {   // シートを先に出してから（選んだ数が多いと、少し時間がかかる）
+    if (!nf.isConnected) return;
+    moveCands = folderCands(candNames);
+    if (moveCands.length) nf.appendChild(candRow($('nfName'), moveCands));
+    const sub = $('sheetB').querySelector('.newf.sub');   // もう開いていた「＋」の欄にも
+    if (sub && moveCands.length && !sub.querySelector('.nfc')) sub.appendChild(candRow(sub.querySelector('input'), moveCands));
+  }, 0);
   const hit = nameHits([...sel].map((f) => baseOf(relOf(f))).concat([...seld].map((V) => baseOf(mapPath(V)))));   // 一覧に出ている名前（名前を変える予定なら、変えたあと）でくらべる
   let first = null, firstN = 0;
   const plus = (d, anchor, inGrid) => {   // このフォルダの中に新しいフォルダを作って、そこへ移動
@@ -2530,6 +2671,7 @@ function toggleSubNew(w, d, add, inGrid) {
   };
   nf.querySelector('button').addEventListener('click', go);
   inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  if (moveCands.length) nf.appendChild(candRow(inp, moveCands));
   w.after(nf);
   inp.focus();
 }
@@ -3084,8 +3226,9 @@ function openHelpSheet() {
   const can = sec('できること（動画・PDF・フォルダ）');
   ul(can, ['作成：フォルダ（整理の「フォルダ」）／結合（整理で動画どうし・PDFどうしを選んで「結合」）／別名で保存（編集画面。元はそのまま、同じフォルダに新しいファイル）',
     '編集：トリミング・ページ削除（編集画面の「上書き保存」。✂や「完了」で閉じても同じ）／名前（整理で1つ選んで「名前」。ファイルもフォルダも）',
+    'PDFを削除：PDFを開いて上の「削除」（「編集」の横）。削除する予定になって次のPDFへ移ります（すぐ出る「取り消す」で戻せます。予定のPDFを開くと「削除をやめる」）。本当に消えるのは「実行」のとき（フォルダから開いたPDFだけ）',
     '表紙から名前（PDF）：PDFを開いて「編集」→ 上の「名前」。表紙の文字から候補が出るので、タップして直し「決める」。表紙のタイトルのところを指でなぞって囲むと、そこだけ読み取ります（縦書きも）。名前は「実行」で変わります（それまでは一覧に「名前変更予定」）',
-    '移動：整理で選んで「移動」（ファイルもフォルダも。フォルダは中のものごと）',
+    '移動：整理で選んで「移動」（ファイルもフォルダも。フォルダは中のものごと）。新しいフォルダを作るときは、名前の欄の下に候補が出ます（共通する文字列を全部。選んだもの全部に共通するもの、次に1つを除いた全部に共通するもの…の順で、前に出た候補の一部は出しません。右の「3/5」は、いくつに共通か）',
     '削除：整理で選んで「削除」（ファイルもフォルダも。フォルダは中のものごと。容量を空けるため、ごみ箱には残さないので、元に戻せません）',
     '整理の画面では、フォルダもファイルと同じく押すと選べます。中を開くのは右の「›」',
     '重いPDF：上のバーの↑↓（並び替え・表示）→「重いPDFに赤い枠」の「付ける」。1ページあたりの大きさ（ファイルの大きさ÷ページ数）がしきい値を超えるPDFと、それが入ったフォルダに赤い枠が付きます。しきい値は一覧の上のスライダーで（20 KB〜20 MB）。PDFの左上に1ページあたりの大きさ、フォルダに中の数が出ます。×でやめます',
@@ -3110,8 +3253,8 @@ function openHelpSheet() {
     ['Scriptableで「受け取っていません」／開き直すと「Scriptableの結果がありません」', '「Scriptableで実行」を押していないか、途中で閉じたためです。「整理」→「Scriptableで続ける」。それでも「受け取っていません」なら「もう一度渡す」。'],
     ['開き直すと毎回「結果が一度も書かれていません」', 'Scriptableのスクリプトが古いです。新しい「' + S + '」（第12版）に入れ替えてください。'],
     ['Scriptableで「実行できる予定がありません（読めない予定が 1件）」', 'Scriptableのスクリプトが古いためです。PDFの編集は第9版から、フォルダの移動・名前変更・削除は第6版から。新しい「' + S + '」に入れ替えて、「整理」→「Scriptableで続ける」。'],
-    ['PDFの編集画面に「名前」が出ない', 'PDFを開いて「編集」を押すと、上の「完了」の左に「名前」が出ます。出ないときは古い版のままです。最初の画面のいちばん下の版（第42版以降）を確かめ、古ければアプリを閉じて（上にはらって消して）開き直してください。ファイルだけ選んで開いたPDFでは、名前は変えられません（「フォルダを開く」から開いてください）。'],
-    ['新しい版にならない・いまの版を知りたい', '版は最初の画面のいちばん下に出ます（例：第42版）。ホーム画面のアプリは、開いたとき・アプリに戻ったときに新しい版を確かめ、まだフォルダを開いていなければその場で切り替わります（使っている途中なら、次に開いたときから）。アップロードしてから数分は、GitHub側が古いファイルを返すことがあるので、少し待ってから開き直してください。'],
+    ['PDFの編集画面に「名前」が出ない', 'PDFを開いて「編集」を押すと、上の「完了」の左に「名前」が出ます。出ないときは古い版のままです。最初の画面のいちばん下の版（作った日時。例：2026.12.25 0:15版）を確かめ、古ければアプリを閉じて（上にはらって消して）開き直してください。ファイルだけ選んで開いたPDFでは、名前は変えられません（「フォルダを開く」から開いてください）。'],
+    ['新しい版にならない・いまの版を知りたい', '版は、最初の画面のいちばん下に作った日時で出ます（例：2026.12.25 0:15版）。ホーム画面のアプリは、開いたとき・アプリに戻ったときに新しい版を確かめ、まだフォルダを開いていなければその場で切り替わります（使っている途中なら、次に開いたときから）。アップロードしてから数分は、GitHub側が古いファイルを返すことがあるので、少し待ってから開き直してください。'],
     ['PDFの「名前」で、表紙から候補が出ない・違う', '表紙のタイトルのところを指でなぞって囲むと、そこだけ読み取ります（横書き・縦書きは囲んだ形から決めます。タイトルだけを、少し余白をつけて囲むのがこつ）。表紙が2ページ目以降なら、表紙の下の「›」で選べます。読み取りはこの端末の中だけで行い、はじめての1回だけ読み取りの部品（約8MB）を読み込みます。違う候補は、名前の欄で直してから「決める」。'],
     ['整理でフォルダを押したら、開かずに選ばれた', '整理の画面では、フォルダもファイルと同じく押すと選びます。中を開くときは、右の「›」を押してください。'],
     ['動画を結合できない', '映像の形式・大きさ（解像度）・向きと、音声の形式（サンプリング周波数・チャンネル数）がそろっているMP4・MOVだけ結合できます（画質を落とさないよう、再エンコードしないため）。結合の画面に、どれとどれが違うかが出ます。'],
@@ -3884,6 +4027,23 @@ const pv = window.PdfView ? window.PdfView({
       return name === orig ? '名前を元の「' + name + '」に戻しました' : '「' + name + '」に名前を変える予定にしました（整理の「実行」で変わります）';
     },
   },
+  del: {   // 見るときの「削除」：ファイルを削除する予定に（整理の「実行」でScriptableが消す）。もう一度押すと、やめる
+    get: (f) => {
+      if (!rootName || !allFiles.includes(f)) return null;
+      const m = mergeOf(f), byDir = delByDir(f);
+      return { on: gone.has(f) || byDir,
+        why: byDir ? 'フォルダごと削除する予定のPDFです（やめるときは、一覧の下の「予定」から）' : m && m.del ? '結合して元を削除する予定のPDFです（やめるときは、一覧の下の「予定」から）' : '' };
+    },
+    set: (f, on) => {   // on：削除する予定にする。返すのは、取り消す関数（ほかの予定も元どおりに）
+      if (!allFiles.includes(f)) return null;
+      pdfDelChanged = true;
+      if (!on) { gone.delete(f); saveOps(); return null; }
+      const was = [vpath, cuts, pdel, asNew].map((m) => [m, m.has(f), m.get(f)]);
+      gone.add(f); vpath.delete(f); cuts.delete(f); pdel.delete(f); asNew.delete(f);
+      saveOps();
+      return () => { pdfDelChanged = true; gone.delete(f); for (const [m, had, v] of was) if (had) m.set(f, v); saveOps(); };
+    },
+  },
   opened: (f) => { if (pdfNode) pdfIdx = pdfNode.pdfs.indexOf(f); lastKey = keyOf(f); markSeen(f); },
 }) : null;
 function openPdf(f) {
@@ -3895,8 +4055,12 @@ function openPdf(f) {
   setMode('pdf');
   pv.open(f).catch(() => {});
 }
+let pdfDelChanged = false;   // PDFの画面で、ファイルを削除する予定を変えた（閉じたら一覧を作り直す。削除予定は一覧に出さないので）
 function closePdf() {
-  if (lib && lib.list) { if (searchQ) { setMode('lib'); renderLib(); } else showLib(cwd || lib.root); }
+  if (lib && lib.list) {
+    if (pdfDelChanged) { pdfDelChanged = false; relib(); }
+    else if (searchQ) { setMode('lib'); renderLib(); } else showLib(cwd || lib.root);
+  }
   else { lib = null; setMode('start'); }
 }
 
@@ -3955,7 +4119,7 @@ document.addEventListener('visibilitychange', () => {
 /* 版：PDFの画面（pdfview.js）だけ古いままなら、最初の画面で言う */
 {
   const pv = window.PdfView && window.PdfView.VERSION;
-  if (pv !== APP_VERSION) $('appVer').textContent = '第' + APP_VERSION + '版（PDFの画面は' + (pv ? '第' + pv + '版' : '前の版') + 'のまま。アプリを閉じて、開き直してください）';
+  if (pv !== APP_VERSION) $('appVer').textContent = APP_VERSION + '版（PDFの画面は' + (typeof pv === 'number' ? '第' + pv + '版' : pv ? pv + '版' : '前の版') + 'のまま。アプリを閉じて、開き直してください）';
 }
 /* 新しい版（ホーム画面のアプリ）：まだ何も開いていなければ、すぐ開き直して切り替える。使っている途中なら、知らせるだけ（次に開いたときから） */
 let picking = 0;   // ファイルやフォルダを選ぶ画面を開いた時刻

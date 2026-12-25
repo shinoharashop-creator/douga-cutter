@@ -1,8 +1,8 @@
-/* 動画カッター（第42版）：オフラインでも起動できるようにするサービスワーカー
+/* 動画カッター（2026.12.25 12:59版）：オフラインでも起動できるようにするサービスワーカー
    アプリ本体は版ごとのキャッシュから出す。新しい版をアップロードするとこのファイルも変わるので、ブラウザーが新しい版に気づき、
    全部のファイルをサーバーから取り直してから（端末に残った古いファイルは使わない）切り替える。
    変換エンジン（MP4/MOV以外の形式で使う）と、PDFの表紙を読む部品（tesseract*.js・jpn*.traineddata.gz）は、一度読み込んだらキャッシュから使う。 */
-const APP = 'douga-cutter-app-v42';
+const APP = 'douga-cutter-app-202612251259';
 const ENGINE = 'douga-cutter-engine-v1';
 const OCR = 'douga-cutter-ocr-v1';   // 表紙の読み取り（tesseract*.js・jpn*.traineddata.gz）：大きくて変わらないので、一度読んだらキャッシュから
 const OCR_RE = new RegExp('/(tesseract[^/]*[.]js|jpn(_vert)?[.]traineddata[.]gz)$');
